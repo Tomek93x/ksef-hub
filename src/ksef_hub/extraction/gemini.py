@@ -19,6 +19,27 @@ from ksef_hub.extraction.base import ExtractionError, ExtractionResult
 from ksef_hub.extraction.text import ExtractedText
 
 log = logging.getLogger(__name__)
+
+
+def thinking_config(model: str) -> dict[str, Any]:
+    """Least thinking the model allows: extraction needs no reasoning, only latency and cost.
+
+    Gemini 2.x takes ``thinkingBudget: 0``; Gemini 3.x rejects it with HTTP 400 ("invalid
+    argument") and takes ``thinkingLevel`` instead.
+    """
+    if model.startswith(("gemini-1.", "gemini-2.")):
+        return {"thinkingBudget": 0}
+    return {"thinkingLevel": "minimal"}
+
+
+def _error_message(response: httpx.Response) -> str:
+    """Google's error text for the log (it holds no request data or key)."""
+    try:
+        return str(response.json()["error"]["message"])[:300]
+    except (ValueError, KeyError, TypeError):
+        return response.text[:300]
+
+
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 MAX_TEXT_CHARS = 30_000
 
@@ -191,7 +212,7 @@ class GeminiExtractor:
                 "responseMimeType": "application/json",
                 "responseSchema": RESPONSE_SCHEMA,
                 "temperature": 0.0,
-                "thinkingConfig": {"thinkingBudget": 0},
+                "thinkingConfig": thinking_config(self.model),
             },
         }
 
@@ -204,6 +225,14 @@ class GeminiExtractor:
             raise ExtractionError(f"Brak połączenia z Gemini ({exc!r}).", retryable=True) from exc
         if response.status_code != 200:
             retryable = response.status_code == 429 or response.status_code >= 500
+            log.warning(
+                "gemini request failed",
+                extra={
+                    "status": response.status_code,
+                    "model": self.model,
+                    "error": _error_message(response),
+                },
+            )
             raise ExtractionError(
                 f"Gemini zwrócił HTTP {response.status_code}.", retryable=retryable
             )

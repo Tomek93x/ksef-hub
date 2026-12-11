@@ -49,7 +49,10 @@ i jawnie w `values-prod.yaml`). Powód: 11.12.2026 zapytania o `gemini-2.5-flash
 obsługiwał już modelem `gemini-3.5-flash-lite` (pole `modelVersion` odpowiedzi, zapisywane
 w fakturze jako `extraction_model`). Model zmieniał się więc bez zmiany w kodzie, a z nim
 jakość odczytu i oceny pewności. Przy jawnej nazwie zmiana modelu to świadoma decyzja:
-nowa wartość w `values-prod.yaml`, test na kilku fakturach, `helm upgrade`. Dostępne modele:
+nowa wartość w `values-prod.yaml`, test na kilku fakturach, `helm upgrade`. Uwaga przy zmianie
+generacji: Gemini 3.x odrzuca `thinkingBudget: 0` (HTTP 400 „invalid argument”) i przyjmuje
+`thinkingLevel`; ekstraktor dobiera parametr po nazwie modelu (`thinking_config`), a treść błędu
+od Google trafia do logu workera („gemini request failed”). Dostępne modele:
 `curl -H "x-goog-api-key: $KLUCZ" https://generativelanguage.googleapis.com/v1beta/models`.
 
 Certyfikat do środowiska TEST jest samopodpisany (pieczęć `VATPL-<NIP>`): KSeF TEST je

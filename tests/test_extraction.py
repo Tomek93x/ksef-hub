@@ -11,7 +11,7 @@ from ksef_hub.demo.samples import SAMPLES, sample_file
 from ksef_hub.domain.validation import has_errors, validate
 from ksef_hub.extraction import text as text_module
 from ksef_hub.extraction.base import ExtractionError
-from ksef_hub.extraction.gemini import API_BASE, GeminiExtractor, to_result
+from ksef_hub.extraction.gemini import API_BASE, GeminiExtractor, thinking_config, to_result
 from ksef_hub.extraction.rules import RuleBasedExtractor, extract_rules, parse_date, parse_rate
 from ksef_hub.extraction.text import ExtractedText, UnsupportedFileError, extract_text, sniff_type
 from ksef_hub.pdf import invoice_pdf
@@ -113,9 +113,24 @@ async def test_gemini_extracts_text_with_schema() -> None:
     assert result.model == "3.5-flash-lite-07-2026"
     sent = json.loads(route.calls.last.request.content)
     assert sent["generationConfig"]["responseMimeType"] == "application/json"
+    assert sent["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "minimal"}
     assert "Faktura VAT nr 1" in sent["contents"][0]["parts"][0]["text"]
     assert route.calls.last.request.headers["x-goog-api-key"] == "key"
     assert "key" not in repr(extractor)
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        ("gemini-3.5-flash-lite", {"thinkingLevel": "minimal"}),
+        ("gemini-3-pro", {"thinkingLevel": "minimal"}),
+        ("gemini-2.5-flash", {"thinkingBudget": 0}),
+    ],
+)
+def test_thinking_config_matches_the_model_generation(
+    model: str, expected: dict[str, object]
+) -> None:
+    assert thinking_config(model) == expected
 
 
 @respx.mock
@@ -146,3 +161,15 @@ def test_invalid_fields_from_the_model_are_dropped_not_fatal() -> None:
     assert len(result.notes) == 2
     issues = {i.field for i in validate(result.data, today=TODAY)}
     assert {"issue_date", "lines.0.vat_rate"} <= issues
+
+
+@respx.mock
+async def test_gemini_logs_the_api_error_message(caplog: pytest.LogCaptureFixture) -> None:
+    error = {"error": {"code": 400, "message": "Request contains an invalid argument."}}
+    respx.post(GEMINI_URL).mock(return_value=httpx.Response(400, json=error))
+    with caplog.at_level("WARNING"), pytest.raises(ExtractionError, match="HTTP 400"):
+        await GeminiExtractor("secret-key").extract(ExtractedText("x" * 50, "pdf-text", 1))
+    record = caplog.records[-1]
+    assert record.__dict__["error"] == "Request contains an invalid argument."
+    assert record.__dict__["model"] == "gemini-3.5-flash-lite"
+    assert "secret-key" not in caplog.text
