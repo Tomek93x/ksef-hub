@@ -15,17 +15,15 @@ and the worker (separate processes) see the same results.
 
 import datetime as dt
 import hashlib
-import random
 from collections.abc import Callable
-from decimal import Decimal
 from xml.sax.saxutils import escape
 
 from lxml import etree
 
-from ksef_hub.demo.companies import DEMO_COMPANY, SUPPLIER_PRODUCTS, SUPPLIERS
+from ksef_hub.demo.companies import DEMO_COMPANY
+from ksef_hub.demo.purchases import supplier_invoices
 from ksef_hub.domain import ksef_number
-from ksef_hub.domain.calc import priced_line, with_totals
-from ksef_hub.domain.invoice import InvoiceData, Party, PaymentMethod
+from ksef_hub.domain.invoice import InvoiceData
 from ksef_hub.fa3.builder import build_fa3
 from ksef_hub.fa3.schema import FA3_NAMESPACE, validate_fa3
 from ksef_hub.ksef.errors import KsefBadRequestError
@@ -134,56 +132,28 @@ class SimulatedKsef:
     def _catalog(self) -> list[tuple[PurchaseInvoice, InvoiceData]]:
         """Monthly invoices from each fictional supplier for the last six months."""
         today = self._now().date()
-        rng = random.Random(f"{self.nip}-purchases")
         items: list[tuple[PurchaseInvoice, InvoiceData]] = []
-        for months_back in range(6, -1, -1):
-            month_index = today.year * 12 + today.month - 1 - months_back
-            first = dt.date(month_index // 12, month_index % 12 + 1, 1)
-            for index, supplier in enumerate(SUPPLIERS):
-                day = first + dt.timedelta(days=rng.randint(2, 25))
-                if day > today:
-                    continue
-                products = SUPPLIER_PRODUCTS[supplier.nip]
-                lines = [
-                    priced_line(p.name, p.unit, Decimal(rng.randint(1, 5)), p.price, p.rate)
-                    for p in rng.sample(products, k=rng.randint(1, len(products)))
-                ]
-                data = with_totals(
-                    InvoiceData(
-                        number=f"{index + 1}/{day:%m/%Y}/{rng.randint(10, 99)}",
-                        issue_date=day,
-                        sale_date=day,
-                        seller=supplier.party(),
-                        buyer=Party(
-                            name=DEMO_COMPANY.name,
-                            nip=self.nip,
-                            address_line1=DEMO_COMPANY.street,
-                            address_line2=DEMO_COMPANY.city,
-                        ),
-                        lines=lines,
-                        payment_method=PaymentMethod.TRANSFER,
-                        payment_due=day + dt.timedelta(days=14),
-                        bank_account=supplier.bank_account,
-                    )
-                )
-                acquired = dt.datetime.combine(day, dt.time(9, 30), tzinfo=dt.UTC)
-                technical = hashlib.sha256(f"{supplier.nip}{data.number}".encode()).hexdigest()
-                number = ksef_number.make(supplier.nip, day, technical[:12])
-                assert data.total_net is not None and data.total_vat is not None
-                assert data.total_gross is not None and data.number is not None
-                meta = PurchaseInvoice(
-                    ksef_number=number,
-                    invoice_number=data.number,
-                    issue_date=day,
-                    acquired_at=acquired,
-                    seller_nip=supplier.nip,
-                    seller_name=supplier.name,
-                    net=float(data.total_net),
-                    vat=float(data.total_vat),
-                    gross=float(data.total_gross),
-                    currency="PLN",
-                )
-                items.append((meta, data))
+        for supplier, data in supplier_invoices(self.nip, today):
+            day = data.issue_date
+            assert day is not None
+            acquired = dt.datetime.combine(day, dt.time(9, 30), tzinfo=dt.UTC)
+            technical = hashlib.sha256(f"{supplier.nip}{data.number}".encode()).hexdigest()
+            number = ksef_number.make(supplier.nip, day, technical[:12])
+            assert data.total_net is not None and data.total_vat is not None
+            assert data.total_gross is not None and data.number is not None
+            meta = PurchaseInvoice(
+                ksef_number=number,
+                invoice_number=data.number,
+                issue_date=day,
+                acquired_at=acquired,
+                seller_nip=supplier.nip,
+                seller_name=supplier.name,
+                net=float(data.total_net),
+                vat=float(data.total_vat),
+                gross=float(data.total_gross),
+                currency="PLN",
+            )
+            items.append((meta, data))
         return items
 
     async def purchases(

@@ -8,6 +8,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ksef_hub.demo.companies import CUSTOMERS, DEMO_COMPANY, SERVICES
+from ksef_hub.demo.samples import sample_number
 from ksef_hub.domain import ksef_number
 from ksef_hub.domain.calc import priced_line, with_totals
 from ksef_hub.domain.invoice import InvoiceData, Party, PaymentMethod
@@ -57,7 +58,7 @@ def _history(rng: random.Random, user: User, own_nip: str, today: dt.date) -> li
             continue
         for n in range(rng.randint(2, 4) if months_back else rng.randint(1, 2)):
             day = dt.date(index // 12, index % 12 + 1, rng.randint(1, last_day))
-            number = f"FV/{day:%Y/%m}/{n + 1:03d}"
+            number = f"FV/{n + 1}/{day:%m/%Y}"
             data = _sale(rng, number, day, own_nip)
             invoice = Invoice(
                 user_id=user.id,
@@ -92,7 +93,7 @@ async def create_guest(session: AsyncSession, *, own_nip: str, ttl_hours: int) -
     session.add_all(_history(rng, user, own_nip, today))
 
     # Current month: one draft to finish and one invoice ready to send.
-    draft_data = _sale(rng, f"FV/{today:%Y/%m}/201", today, own_nip)
+    draft_data = _sale(rng, sample_number(user.id * 10 + 1, today), today, own_nip)
     draft_data.buyer.nip = None  # missing: the draft shows a validation warning to fix
     draft_data.payment_due = None
     draft = Invoice(user_id=user.id, source="manual", direction=Direction.SALE,
@@ -100,7 +101,7 @@ async def create_guest(session: AsyncSession, *, own_nip: str, ttl_hours: int) -
     _store_data(draft, draft_data)
     ready = Invoice(user_id=user.id, source="manual", direction=Direction.SALE,
                     status=InvoiceStatus.DRAFT, confidence={}, send_attempts=0)  # fmt: skip
-    _store_data(ready, _sale(rng, f"FV/{today:%Y/%m}/202", today, own_nip))
+    _store_data(ready, _sale(rng, sample_number(user.id * 10 + 2, today), today, own_nip))
     session.add_all([draft, ready])
     await session.flush()
     validate_and_build(session, ready, own_nip)

@@ -233,7 +233,9 @@ async def use_sample(
 ) -> Response:
     if slug not in SAMPLE_BY_SLUG:
         raise HTTPException(404, "Nie ma takiego przykładu.")
-    sample, content = sample_file(slug)
+    # Unique number per guest and sample (see sample_number).
+    seq = user.id * 10 + 3 + [s.slug for s in SAMPLES].index(slug)
+    sample, content = sample_file(slug, seq)
     return await _create_from_file(
         request, db, user, settings, filename=sample.filename, content=content
     )

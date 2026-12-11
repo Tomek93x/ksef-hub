@@ -82,17 +82,23 @@ def _base(
     )
 
 
-def sample_invoice(slug: str) -> InvoiceData:
+def sample_number(seq: int, today: dt.date) -> str:
+    """Invoice numbers unique per demo user: all guests share one NIP in KSeF TEST, where the
+    same seller NIP + number would be reported as a duplicate."""
+    return f"FV/{seq}/{today:%m/%Y}"
+
+
+def sample_invoice(slug: str, seq: int = 101) -> InvoiceData:
     today = dt.date.today()
     if slug == "poprawna":
         return _base(
-            f"FV/{today:%Y/%m}/101",
+            sample_number(seq, today),
             0,
             [(16, "Wdrożenie modułu raportowego", None), (1, "Szkolenie z obsługi systemu", None)],
         )
     if slug == "z-bledami":
         data = _base(
-            f"FV/{today:%Y/%m}/102",
+            sample_number(seq, today),
             1,
             [
                 (1, "Utrzymanie aplikacji (abonament miesięczny)", None),
@@ -106,7 +112,7 @@ def sample_invoice(slug: str) -> InvoiceData:
         return data
     if slug == "skan":
         return _base(
-            f"FV/{today:%Y/%m}/103",
+            sample_number(seq, today),
             2,
             [(1, "Licencja na oprogramowanie", None), (4, "Kawa ziarnista 1 kg", VatRate.R5)],
         )
@@ -129,12 +135,14 @@ def _scan(pdf: bytes, seed: int) -> bytes:
     return buffer.getvalue()
 
 
-@lru_cache(maxsize=8)
-def _render(slug: str, day: dt.date) -> bytes:
-    pdf = invoice_pdf(sample_invoice(slug))
+@lru_cache(maxsize=32)
+def _render(slug: str, day: dt.date, seq: int) -> bytes:
+    pdf = invoice_pdf(sample_invoice(slug, seq))
     return _scan(pdf, seed=day.toordinal()) if slug == "skan" else pdf
 
 
-def sample_file(slug: str) -> tuple[Sample, bytes]:
+def sample_file(slug: str, seq: int | None = None) -> tuple[Sample, bytes]:
+    """The sample file; ``seq`` makes the invoice number unique (e.g. per demo user)."""
     sample = SAMPLE_BY_SLUG[slug]
-    return sample, _render(slug, dt.date.today())
+    default = 101 + [s.slug for s in SAMPLES].index(slug)
+    return sample, _render(slug, dt.date.today(), seq if seq is not None else default)

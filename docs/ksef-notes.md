@@ -118,3 +118,14 @@ Symulator generuje numery w tym formacie, a walidator sprawdza sumę kontrolną.
 - Zamknięcie sesji: 204, status 170, po ~2 s 200 z jedną stroną zbiorczego UPO.
 - `clientIp` w odpowiedzi na challenge to publiczny adres klienta – nie zapisujemy go
   w fixture'ach ani logach.
+- Pieczęć `VATPL-<NIP>` (samopodpisana) też od razu działa jako właściciel kontekstu – tak
+  `ksef-hub seed-purchases` wysyła faktury „od dostawców” (inne NIP-y) na NIP firmy demo.
+- Faktura wysłana przez dostawcę jest widoczna w `POST /invoices/query/metadata` nabywcy
+  (`subjectType: Subject2`, `dateType: Invoicing`) po kilku sekundach; `GET /invoices/ksef/{n}`
+  zwraca XML, który nasz parser FA(3) czyta bez strat (sprawdzone na fakturach innego wystawcy).
+- `dateType: Invoicing` to data przyjęcia przez KSeF, nie data wystawienia: faktury z datą
+  wystawienia sprzed miesięcy, wysłane dziś, mieszczą się w oknie „ostatnie 90 dni”.
+- KSeF wykrywa duplikat po NIP sprzedawcy + numerze faktury (status 440). Wszyscy goście demo
+  dzielą jeden NIP, dlatego numery faktur do wysyłki są w demo unikalne per użytkownik.
+- `ksef-hub check-ksef` (uwierzytelnienie + lista certyfikatów MF) działa jako szybki test
+  konfiguracji po wdrożeniu.
