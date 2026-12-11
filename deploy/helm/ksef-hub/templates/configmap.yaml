@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ksefhub.fullname" . }}-config
+  labels: {{- include "ksefhub.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.config }}
+  {{- if not (kindIs "invalid" $value) }}
+  {{ $key }}: {{ $value | toString | quote }}
+  {{- end }}
+  {{- end }}
+  FORWARDED_ALLOW_IPS: {{ .Values.api.forwardedAllowIps | quote }}

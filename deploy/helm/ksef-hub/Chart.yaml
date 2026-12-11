@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ksef-hub
+description: KSeF Hub – invoice processing with AI extraction and KSeF 2.0 (TEST) integration
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

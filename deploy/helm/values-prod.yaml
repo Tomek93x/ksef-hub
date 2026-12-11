@@ -1,0 +1,14 @@
+# Production: ksef.tomaszherman.eu on the shared server (docs/deploy.md). Secrets (database and
+# Redis URLs, session secret, KSeF TEST certificate, Gemini key) come from ksef-hub-secrets.
+config:
+  KSEFHUB_PUBLIC_BASE_URL: https://ksef.tomaszherman.eu
+
+ingress:
+  host: ksef.tomaszherman.eu
+  tls:
+    clusterIssuer: letsencrypt-prod
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: infra-redirect-https@kubernetescrd
+
+seedPurchases:
+  enabled: true

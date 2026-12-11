@@ -1,0 +1,37 @@
+{{- /*
+A new Job for every release revision (Jobs are immutable). The api and worker wait in an init
+container until the schema is at the revision their image expects.
+*/ -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "ksefhub.fullname" . }}-migrate-{{ .Release.Revision }}
+  labels:
+    {{- include "ksefhub.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: {{ .Values.migrations.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels: {{- include "ksefhub.selector" (dict "root" . "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      {{- include "ksefhub.podCommon" . | nindent 6 }}
+      initContainers:
+        {{- include "ksefhub.waitForDb" (dict "root" . "migrated" false) | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "ksefhub.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["alembic", "upgrade", "head"]
+          {{- include "ksefhub.env" . | nindent 10 }}
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+          resources:
+            requests: {cpu: 20m, memory: 96Mi}
+            limits: {memory: 256Mi}
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -124,6 +124,40 @@ async def _seed_purchases(months: int) -> int:
     return 0
 
 
+async def _wait_for_db(max_seconds: float, migrated: bool) -> int:
+    """Init containers: wait until the database answers (and is at the newest migration)."""
+    import time
+
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    head = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
+    engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
+    deadline = time.monotonic() + max_seconds
+    last = ""
+    try:
+        while time.monotonic() < deadline:
+            try:
+                async with engine.connect() as conn:
+                    if not migrated:
+                        print("database ready")
+                        return 0
+                    version = await conn.scalar(text("SELECT version_num FROM alembic_version"))
+                    if version == head:
+                        print(f"database at migration {head}")
+                        return 0
+                    last = f"migration {version} != {head}"
+            except Exception as exc:
+                last = type(exc).__name__
+            await asyncio.sleep(2)
+    finally:
+        await engine.dispose()
+    print(f"database not ready after {max_seconds:.0f}s: {last}", file=sys.stderr)
+    return 1
+
+
 async def _cleanup() -> int:
     from ksef_hub.db import get_sessionmaker
     from ksef_hub.services.guests import purge_expired
@@ -155,6 +189,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     seed.add_argument("--months", type=int, default=2, help="ile miesięcy wstecz (domyślnie 2)")
     commands.add_parser("cleanup-guests", help="usuń wygasłe konta demo")
+    wait = commands.add_parser("wait-for-db", help="czekaj na bazę (init container)")
+    wait.add_argument("--timeout", type=float, default=300)
+    wait.add_argument("--migrated", action="store_true", help="czekaj też na najnowszą migrację")
 
     args = parser.parse_args(argv)
     if args.command == "make-test-cert":
@@ -163,6 +200,8 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(_check_ksef())
     if args.command == "seed-purchases":
         return asyncio.run(_seed_purchases(args.months))
+    if args.command == "wait-for-db":
+        return asyncio.run(_wait_for_db(args.timeout, args.migrated))
     return asyncio.run(_cleanup())
 
 

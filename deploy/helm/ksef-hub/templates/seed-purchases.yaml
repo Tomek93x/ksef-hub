@@ -1,0 +1,39 @@
+{{- if .Values.seedPurchases.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "ksefhub.fullname" . }}-seed-purchases
+  labels:
+    {{- include "ksefhub.labels" . | nindent 4 }}
+    app.kubernetes.io/component: seed-purchases
+spec:
+  schedule: {{ .Values.seedPurchases.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels: {{- include "ksefhub.selector" (dict "root" . "component" "seed-purchases") | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          {{- include "ksefhub.podCommon" . | nindent 10 }}
+          containers:
+            - name: seed
+              image: {{ include "ksefhub.image" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["ksef-hub", "seed-purchases", "--months", {{ .Values.seedPurchases.months | quote }}]
+              {{- include "ksefhub.env" . | nindent 14 }}
+              securityContext: {{- toYaml .Values.securityContext | nindent 16 }}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+              resources:
+                requests: {cpu: 20m, memory: 96Mi}
+                limits: {memory: 256Mi}
+          volumes:
+            - name: tmp
+              emptyDir: {}
+{{- end }}

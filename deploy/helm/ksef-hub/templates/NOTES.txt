@@ -1,0 +1,5 @@
+KSeF Hub: https://{{ .Values.ingress.host }}
+
+  kubectl -n {{ .Release.Namespace }} get pods
+  kubectl -n {{ .Release.Namespace }} logs job/{{ include "ksefhub.fullname" . }}-migrate-{{ .Release.Revision }} -c migrate
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "ksefhub.fullname" . }}-api -- ksef-hub check-ksef

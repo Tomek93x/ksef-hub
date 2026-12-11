@@ -30,3 +30,14 @@ def test_check_ksef_without_certificate_reports_simulator(
 ) -> None:
     assert main(["check-ksef"]) == 1
     assert "symulatora" in capsys.readouterr().out
+
+
+def test_wait_for_db_sees_the_migrated_test_database(migrated_db: str) -> None:
+    assert main(["wait-for-db", "--migrated", "--timeout", "10"]) == 0
+
+
+def test_wait_for_db_times_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    from ksef_hub.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "database_url", "postgresql+asyncpg://x:y@127.0.0.1:1/none")
+    assert main(["wait-for-db", "--timeout", "1"]) == 1

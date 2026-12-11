@@ -1,0 +1,69 @@
+# KSeF Hub on k3s with an external (shared) PostgreSQL and Redis: their URLs and all secrets
+# come from the Secret named in secrets.existingSecret (see docs/deploy.md).
+
+image:
+  repository: ghcr.io/tomek93x/ksef-hub
+  tag: ""  # defaults to the chart appVersion; deploy with the commit tag from CI (sha-…)
+  pullPolicy: IfNotPresent
+imagePullSecrets: []  # e.g. [{name: ghcr}] if the GHCR package were private
+
+# Non-secret settings (ConfigMap). Secret ones (KSEFHUB_DATABASE_URL, KSEFHUB_REDIS_URL,
+# KSEFHUB_SESSION_SECRET, KSEFHUB_GEMINI_API_KEY, KSEFHUB_KSEF_CERT_PEM, KSEFHUB_KSEF_KEY_PEM)
+# live only in the Secret.
+config:
+  KSEFHUB_ENVIRONMENT: production
+  KSEFHUB_LOG_FORMAT: json
+  KSEFHUB_SESSION_HTTPS_ONLY: "true"
+  KSEFHUB_LLM_PROVIDER: fake   # gemini once KSEFHUB_GEMINI_API_KEY is in the Secret
+  KSEFHUB_KSEF_MODE: auto      # TEST when the certificate is in the Secret, else the simulator
+  KSEFHUB_GUEST_TTL_HOURS: "24"
+
+secrets:
+  existingSecret: ksef-hub-secrets
+
+ingress:
+  enabled: true
+  className: traefik
+  host: ksef.example.com
+  tls:
+    enabled: true
+    secretName: ksef-hub-tls
+    clusterIssuer: letsencrypt-prod
+  annotations: {}
+
+api:
+  replicas: 1
+  # Trusted proxy addresses for uvicorn --proxy-headers (Traefik inside the cluster).
+  forwardedAllowIps: "*"
+  resources:
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {memory: 512Mi}
+
+worker:
+  replicas: 1  # the guest cleanup cron must not run twice
+  resources:
+    # OCR (Tesseract) and PDF rendering run here.
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {memory: 768Mi}
+
+migrations:
+  ttlSecondsAfterFinished: 86400
+
+# Sends invoices from the fictional suppliers to the demo company in KSeF TEST, so that the
+# purchase sync finds something (TEST data can be wiped). Only meaningful in TEST mode.
+seedPurchases:
+  enabled: false
+  schedule: "17 5 1 * *"  # monthly
+  months: 1
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
