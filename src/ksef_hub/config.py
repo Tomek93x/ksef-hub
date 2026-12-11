@@ -25,7 +25,11 @@ def _pem(value: str) -> bytes:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_prefix="KSEFHUB_", env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_prefix="KSEFHUB_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        env_ignore_empty=True,  # compose passes unset variables as ""
     )
 
     environment: Literal["local", "production", "test"] = "local"

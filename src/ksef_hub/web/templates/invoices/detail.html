@@ -53,8 +53,8 @@
   </ol>
   {% endif %}
 
-  <div class="mt-6 grid gap-6 lg:grid-cols-3">
-    <div class="space-y-6 lg:col-span-2">
+  <div class="mt-6 grid gap-6 lg:grid-cols-3 xl:grid-cols-4">
+    <div class="min-w-0 space-y-6 lg:col-span-2 xl:col-span-3">
 
       {# KSeF result / progress #}
       {% if invoice.status in ('queued', 'sent') %}
@@ -128,7 +128,7 @@
           </p>
           {% endif %}
         </div>
-        <fieldset class="space-y-8 p-5" {% if not editable %}disabled{% endif %}>
+        <fieldset class="min-w-0 space-y-8 p-5" {% if not editable %}disabled{% endif %}>
           <legend class="sr-only">Dane faktury</legend>
           <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {{ field("number", "Numer faktury", f, invoice, errors_by_field, form_errors, editable, wide=True) }}
@@ -136,7 +136,7 @@
             {{ field("sale_date", "Data sprzedaży", f, invoice, errors_by_field, form_errors, editable, type="date") }}
             {{ field("place_of_issue", "Miejsce wystawienia", f, invoice, errors_by_field, form_errors, editable) }}
             {{ field("currency", "Waluta", f, invoice, errors_by_field, form_errors, editable, placeholder="PLN") }}
-            {{ field("exchange_rate", "Kurs (dla walut obcych)", f, invoice, errors_by_field, form_errors, editable, inputmode="decimal") }}
+            {{ field("exchange_rate", "Kurs (dla walut obcych)", f, invoice, errors_by_field, form_errors, editable, inputmode="decimal", required=False) }}
           </div>
 
           <div class="grid gap-8 md:grid-cols-2">
@@ -147,7 +147,7 @@
                 {{ field(party ~ ".name", "Nazwa", f, invoice, errors_by_field, form_errors, editable) }}
                 {{ field(party ~ ".nip", "NIP", f, invoice, errors_by_field, form_errors, editable, inputmode="numeric") }}
                 {{ field(party ~ ".address_line1", "Adres (ulica)", f, invoice, errors_by_field, form_errors, editable) }}
-                {{ field(party ~ ".address_line2", "Kod i miejscowość", f, invoice, errors_by_field, form_errors, editable) }}
+                {{ field(party ~ ".address_line2", "Kod i miejscowość", f, invoice, errors_by_field, form_errors, editable, required=False) }}
               </div>
             </div>
             {% endfor %}
@@ -160,12 +160,12 @@
             </div>
             {% if errors_by_field.get('lines') %}<p class="field-error mb-2">{{ errors_by_field['lines'] | join(' ') }}</p>{% endif %}
             <div class="-mx-5 overflow-x-auto px-5">
-            <table class="w-full min-w-[860px] text-sm">
+            <table class="w-full min-w-[720px] text-sm">
               <thead class="table-head">
                 <tr>
-                  <th class="w-8 px-1 py-2">#</th><th class="px-1 py-2">Nazwa</th><th class="w-20 px-1 py-2">Ilość</th><th class="w-16 px-1 py-2">J.m.</th>
-                  <th class="w-28 px-1 py-2">Cena netto</th><th class="w-28 px-1 py-2">Netto</th><th class="w-24 px-1 py-2">VAT %</th><th class="w-24 px-1 py-2">Kwota VAT</th><th class="w-28 px-1 py-2">Brutto</th>
-                  {% if editable %}<th class="w-10 px-1 py-2"><span class="sr-only">Usuń</span></th>{% endif %}
+                  <th class="w-6 px-1 py-2">#</th><th class="px-1 py-2">Nazwa</th><th class="w-16 px-1 py-2">Ilość</th><th class="w-14 px-1 py-2">J.m.</th>
+                  <th class="w-24 px-1 py-2">Cena netto</th><th class="w-24 px-1 py-2">Netto</th><th class="w-20 px-1 py-2">VAT %</th><th class="w-20 px-1 py-2">Kwota VAT</th><th class="w-24 px-1 py-2">Brutto</th>
+                  {% if editable %}<th class="w-8 px-1 py-2"><span class="sr-only">Usuń</span></th>{% endif %}
                 </tr>
               </thead>
               <tbody id="lines-body">
@@ -220,8 +220,8 @@
                   </select>
                 </div>
                 {{ field("payment_due", "Termin płatności", f, invoice, errors_by_field, form_errors, editable, type="date") }}
-                {{ field("bank_account", "Numer rachunku", f, invoice, errors_by_field, form_errors, editable, inputmode="numeric") }}
-                {{ field("exemption_basis", "Podstawa zwolnienia (dla „zw”)", f, invoice, errors_by_field, form_errors, editable) }}
+                {{ field("bank_account", "Numer rachunku", f, invoice, errors_by_field, form_errors, editable, inputmode="numeric", required=False) }}
+                {{ field("exemption_basis", "Podstawa zwolnienia (dla „zw”)", f, invoice, errors_by_field, form_errors, editable, required=False) }}
               </div>
             </div>
             <div>

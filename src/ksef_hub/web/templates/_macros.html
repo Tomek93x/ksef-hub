@@ -37,7 +37,7 @@
 {% endmacro %}
 
 {# One header field of the invoice form, highlighted by extraction confidence. #}
-{% macro field(name, label, form, invoice, errors_by_field, form_errors, editable, type="text", placeholder="", wide=False, inputmode=None) %}
+{% macro field(name, label, form, invoice, errors_by_field, form_errors, editable, type="text", placeholder="", wide=False, inputmode=None, required=True) %}
 {% set parts = name.split('.') %}
 {% set value = form.get(parts[0]) if parts|length == 1 else (form.get(parts[0]) or {}).get(parts[1]) %}
 {% set score = invoice.confidence.get(name) if invoice.confidence else None %}
@@ -49,8 +49,7 @@
     {% if invoice.extraction_model and invoice.extraction_model != 'failed' %}
       {% if score is not none %}
       <span class="{{ 'conf-dot-high' if score >= 0.9 else ('conf-dot-mid' if score >= 0.7 else 'conf-dot-low') }}" title="{{ score | confidence_label }}">{{ (score * 100) | round | int }}%</span>
-      {% elif value %}
-      {% else %}<span class="conf-dot-low" title="Pole nie zostało odczytane z dokumentu">brak</span>{% endif %}
+      {% elif not value and required %}<span class="conf-dot-low" title="Pole nie zostało odczytane z dokumentu">brak</span>{% endif %}
     {% endif %}
   </label>
   <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"

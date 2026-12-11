@@ -97,11 +97,13 @@ def column_path(x: float, y_value: float, y_zero: float, width: float) -> str:
     )
 
 
-def _chart(months: list[Month], series: list[tuple[str, str, list[Decimal]]]) -> Chart:
+def _chart(
+    months: list[Month], series: list[tuple[str, str, list[Decimal]]], width: int = WIDTH
+) -> Chart:
     values = [float(v) for _, _, data in series for v in data]
     low, high, step = _scale(values)
     plot_h = HEIGHT - PAD_TOP - PAD_BOTTOM
-    plot_w = WIDTH - PAD_LEFT - PAD_RIGHT
+    plot_w = width - PAD_LEFT - PAD_RIGHT
 
     def y(value: float) -> float:
         return PAD_TOP + (high - value) / (high - low) * plot_h
@@ -135,10 +137,10 @@ def _chart(months: list[Month], series: list[tuple[str, str, list[Decimal]]]) ->
                 )
             )
     return Chart(
-        width=WIDTH,
+        width=width,
         height=HEIGHT,
         plot_left=PAD_LEFT,
-        plot_right=WIDTH - PAD_RIGHT,
+        plot_right=width - PAD_RIGHT,
         ticks=ticks,
         bars=bars,
         labels=labels,
@@ -157,4 +159,5 @@ def sales_purchases_chart(months: list[Month]) -> Chart:
 
 
 def vat_chart(months: list[Month]) -> Chart:
-    return _chart(months, [("vat", "VAT do zapłaty", [m.vat_due for m in months])])
+    # Narrower card on the dashboard: its own viewBox keeps the text at the same size.
+    return _chart(months, [("vat", "VAT do zapłaty", [m.vat_due for m in months])], width=420)

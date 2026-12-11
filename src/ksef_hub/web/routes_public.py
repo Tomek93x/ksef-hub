@@ -5,8 +5,10 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy import text
 
 from ksef_hub.demo.companies import CUSTOMERS, DEMO_COMPANY, SUPPLIERS
+from ksef_hub.ksef.simulator import SimulatedKsef
 from ksef_hub.models import User
-from ksef_hub.services import guests
+from ksef_hub.queue import enqueue_purchase_sync
+from ksef_hub.services import guests, invoices
 from ksef_hub.services.limits import Limit
 from ksef_hub.web.deps import (
     DbSession,
@@ -63,6 +65,14 @@ async def demo_login(
         csrf = request.session.get("csrf")
         request.session.clear()
         request.session.update({"user_id": user.id, "csrf": csrf})
+        # Purchase invoices addressed to the demo company. The simulator answers in-process,
+        # so they are there on the first page; the real TEST API is queried in the background.
+        if settings.effective_ksef_mode == "simulator":
+            simulator = SimulatedKsef(settings.ksef_nip)
+            await invoices.sync_purchases(db, user.id, simulator)
+            await db.commit()
+        else:
+            await enqueue_purchase_sync(request.app.state.arq, user.id)
     return RedirectResponse("/panel", status_code=303)
 
 

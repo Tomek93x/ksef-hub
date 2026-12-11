@@ -5,12 +5,10 @@ status first, so a repeated or late job is harmless.
 """
 
 import asyncio
-import datetime as dt
 import logging
 from typing import Any, ClassVar
 
 from arq import Retry, cron
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ksef_hub.config import get_settings
@@ -18,7 +16,6 @@ from ksef_hub.db import get_sessionmaker
 from ksef_hub.extraction.base import ExtractionError
 from ksef_hub.extraction.factory import make_extractor
 from ksef_hub.extraction.text import UnsupportedFileError, extract_text
-from ksef_hub.fa3.parser import Fa3ParseError, parse_fa3
 from ksef_hub.ksef.errors import KsefError
 from ksef_hub.ksef.factory import make_gateway
 from ksef_hub.ksef.gateway import KsefGateway, OutcomeState
@@ -153,41 +150,8 @@ async def poll_invoice(
 
 
 async def sync_purchases(ctx: dict[str, Any], user_id: int) -> int:
-    gateway: KsefGateway = ctx["gateway"]
-    now = dt.datetime.now(dt.UTC)
-    found = await gateway.purchases(now - dt.timedelta(days=SYNC_DAYS), now)
-    imported = 0
     async with ctx["sessionmaker"]() as session:
-        known = set(
-            (
-                await session.scalars(
-                    select(Invoice.ksef_number).where(
-                        Invoice.user_id == user_id, Invoice.ksef_number.is_not(None)
-                    )
-                )
-            ).all()
-        )
-        for meta in found:
-            if meta.ksef_number in known:
-                continue
-            try:
-                xml = await gateway.download(meta.ksef_number)
-                data = parse_fa3(xml)
-            except (KsefError, Fa3ParseError) as exc:
-                log.warning("purchase %s not imported: %s", meta.ksef_number, exc)
-                continue
-            if await service.import_purchase(
-                session, user_id=user_id, meta=meta, data=data, xml=xml, mode=gateway.mode
-            ):
-                imported += 1
-        events.record(
-            session,
-            user_id=user_id,
-            actor="worker",
-            kind="purchases_synced",
-            message=f"Synchronizacja z KSeF: znaleziono {len(found)}, nowe: {imported}.",
-            data={"found": len(found), "imported": imported, "mode": gateway.mode},
-        )
+        imported = await service.sync_purchases(session, user_id, ctx["gateway"], days=SYNC_DAYS)
         await session.commit()
     return imported
 

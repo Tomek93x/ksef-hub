@@ -1,0 +1,17 @@
+.git
+.venv
+.idea
+.tools
+.mypy_cache
+.pytest_cache
+.ruff_cache
+**/__pycache__
+node_modules
+.env*
+*.pem
+*.key
+*.p12
+secrets
+docs/screenshots
+deploy
+tests

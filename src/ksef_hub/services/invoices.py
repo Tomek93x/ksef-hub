@@ -23,7 +23,9 @@ from ksef_hub.domain.invoice import InvoiceData
 from ksef_hub.domain.validation import Issue, has_errors, validate
 from ksef_hub.extraction.base import ExtractionResult
 from ksef_hub.fa3.builder import build_fa3
+from ksef_hub.fa3.parser import Fa3ParseError, parse_fa3
 from ksef_hub.fa3.schema import validate_fa3
+from ksef_hub.ksef.errors import KsefError
 from ksef_hub.ksef.gateway import KsefGateway, Outcome, OutcomeState, PurchaseInvoice, Submission
 from ksef_hub.models import Direction, Invoice, InvoiceStatus
 from ksef_hub.services import events
@@ -363,3 +365,43 @@ async def import_purchase(
         message=f"Pobrano fakturę zakupową z KSeF: {meta.ksef_number}.",
     )
     return invoice
+
+
+async def sync_purchases(
+    session: AsyncSession, user_id: int, gateway: KsefGateway, *, days: int = 90
+) -> int:
+    """Download purchase invoices addressed to the company and store the new ones."""
+    now = dt.datetime.now(dt.UTC)
+    found = await gateway.purchases(now - dt.timedelta(days=days), now)
+    known = set(
+        (
+            await session.scalars(
+                select(Invoice.ksef_number).where(
+                    Invoice.user_id == user_id, Invoice.ksef_number.is_not(None)
+                )
+            )
+        ).all()
+    )
+    imported = 0
+    for meta in found:
+        if meta.ksef_number in known:
+            continue
+        try:
+            xml = await gateway.download(meta.ksef_number)
+            data = parse_fa3(xml)
+        except (KsefError, Fa3ParseError) as exc:
+            log.warning("purchase %s not imported: %s", meta.ksef_number, exc)
+            continue
+        if await import_purchase(
+            session, user_id=user_id, meta=meta, data=data, xml=xml, mode=gateway.mode
+        ):
+            imported += 1
+    events.record(
+        session,
+        user_id=user_id,
+        actor="worker",
+        kind="purchases_synced",
+        message=f"Synchronizacja z KSeF: znaleziono {len(found)}, nowe: {imported}.",
+        data={"found": len(found), "imported": imported, "mode": gateway.mode},
+    )
+    return imported

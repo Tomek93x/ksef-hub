@@ -49,6 +49,8 @@ screenshots = ["playwright>=1.49"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ksef_hub"]
+# Built in the Docker image (git-ignored, so listed explicitly).
+artifacts = ["src/ksef_hub/web/static/app.css", "src/ksef_hub/web/static/htmx.min.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

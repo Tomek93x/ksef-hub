@@ -214,7 +214,11 @@ async def status_summary(session: AsyncSession, user_id: int) -> Summary:
 
 async def recent_events(session: AsyncSession, user_id: int, limit: int = 8) -> list[Event]:
     rows = await session.scalars(
-        select(Event).where(Event.user_id == user_id).order_by(Event.id.desc()).limit(limit)
+        select(Event)
+        # One summary per purchase sync instead of a row per imported invoice.
+        .where(Event.user_id == user_id, Event.kind != "imported")
+        .order_by(Event.id.desc())
+        .limit(limit)
     )
     return list(rows)
 

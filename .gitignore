@@ -18,5 +18,7 @@ htmlcov/
 *.pfx
 secrets/
 src/ksef_hub/web/static/app.css
+src/ksef_hub/web/static/htmx.min.js
+node_modules/
 node_modules/
 dist/
