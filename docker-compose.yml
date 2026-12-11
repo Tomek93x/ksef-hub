@@ -1,0 +1,69 @@
+x-app-environment: &app-environment
+  KSEFHUB_DATABASE_URL: postgresql+asyncpg://ksefhub:ksefhub@postgres:5432/ksefhub
+  KSEFHUB_REDIS_URL: redis://redis:6379/0
+  KSEFHUB_ENVIRONMENT: ${KSEFHUB_ENVIRONMENT:-local}
+  KSEFHUB_PUBLIC_BASE_URL: ${KSEFHUB_PUBLIC_BASE_URL:-http://localhost:8000}
+  KSEFHUB_LOG_FORMAT: ${KSEFHUB_LOG_FORMAT:-text}
+  # Taken from the shell or the local .env file (never committed).
+  KSEFHUB_SESSION_SECRET: ${KSEFHUB_SESSION_SECRET:-local-dev-secret}
+  KSEFHUB_LLM_PROVIDER: ${KSEFHUB_LLM_PROVIDER:-fake}
+  KSEFHUB_GEMINI_API_KEY: ${KSEFHUB_GEMINI_API_KEY:-}
+  KSEFHUB_GEMINI_MODEL: ${KSEFHUB_GEMINI_MODEL:-gemini-2.5-flash}
+  KSEFHUB_KSEF_MODE: ${KSEFHUB_KSEF_MODE:-auto}
+  KSEFHUB_KSEF_NIP: ${KSEFHUB_KSEF_NIP:-}
+  KSEFHUB_KSEF_CERT_PEM: ${KSEFHUB_KSEF_CERT_PEM:-}
+  KSEFHUB_KSEF_KEY_PEM: ${KSEFHUB_KSEF_KEY_PEM:-}
+  KSEFHUB_KSEF_KEY_PASSWORD: ${KSEFHUB_KSEF_KEY_PASSWORD:-}
+
+services:
+  api:
+    build: .
+    # Local convenience: migrate on start. In k3s migrations run as a separate Job.
+    command: sh -c "alembic upgrade head && uvicorn ksef_hub.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    environment: *app-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: arq ksef_hub.worker.WorkerSettings
+    environment: *app-environment
+    depends_on:
+      api:
+        condition: service_started  # the api applies the migrations
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ksefhub
+      POSTGRES_PASSWORD: ksefhub
+      POSTGRES_DB: ksefhub
+    ports:
+      - "${KSEFHUB_POSTGRES_HOST_PORT:-5434}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ksefhub -d ksefhub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${KSEFHUB_REDIS_HOST_PORT:-6381}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

@@ -84,6 +84,6 @@ plugins = ["pydantic.mypy"]
 mypy_path = "src:tests"
 
 [[tool.mypy.overrides]]
-module = ["pytesseract", "pypdfium2", "fpdf", "fpdf.*", "lxml", "lxml.*", "signxml", "signxml.*"]
+module = ["pytesseract", "pypdfium2", "fpdf", "fpdf.*", "lxml", "lxml.*", "signxml", "signxml.*", "asyncpg", "asyncpg.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
