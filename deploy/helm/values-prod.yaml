@@ -2,6 +2,8 @@
 # Redis URLs, session secret, KSeF TEST certificate, Gemini key) come from ksef-hub-secrets.
 config:
   KSEFHUB_PUBLIC_BASE_URL: https://ksef.tomaszherman.eu
+  # Extraction with Google Gemini (key in ksef-hub-secrets); the site tells guests about it.
+  KSEFHUB_LLM_PROVIDER: gemini
 
 ingress:
   host: ksef.tomaszherman.eu

@@ -3,7 +3,11 @@
 Rzeczy, których nie da się (albo nie wolno) zrobić automatycznie. Aplikacja działa bez nich
 w trybie zastępczym; każda pozycja mówi, co daje i jak to zrobić.
 
-## 1. Klucz Gemini API (opcjonalne, zalecane na produkcji)
+## 1. Klucz Gemini API (zrobione na produkcji 2026-12-11)
+Produkcja (ksef.tomaszherman.eu) ma osobny klucz w Secret `ksef-hub-secrets` i
+`KSEFHUB_LLM_PROVIDER: gemini` w `values-prod.yaml`. Poniższe kroki dotyczą lokalnego `.env`
+i ewentualnej wymiany klucza.
+
 **Bez tego:** ekstrakcja działa na regułach (`KSEFHUB_LLM_PROVIDER=fake`): bezbłędnie czyta
 przykładowe faktury demo, słabo dowolne dokumenty, a skanów bez OCR nie czyta wcale.
 **Z kluczem:** treść wgranych dokumentów trafia do Google Gemini – strona informuje o tym
