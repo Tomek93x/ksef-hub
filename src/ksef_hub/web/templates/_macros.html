@@ -1,0 +1,64 @@
+{# Column chart (geometry from ksef_hub.web.charts). Tooltip on hover/focus, table view below. #}
+{% macro column_chart(chart, title, desc) %}
+<figure>
+  {% if chart.empty %}
+  <div class="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+    <p class="font-medium text-slate-700 dark:text-slate-200">Brak danych w tym okresie</p>
+    <p class="mt-1">Wykres pokazuje faktury przyjęte przez KSeF.</p>
+  </div>
+  {% else %}
+  <svg class="chart h-auto w-full" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="{{ title }}: {{ desc }}">
+    {% for tick in chart.ticks %}
+    <line class="{{ 'zero' if tick.zero else 'grid' }}" x1="{{ chart.plot_left }}" x2="{{ chart.plot_right }}" y1="{{ '%.1f' % tick.y }}" y2="{{ '%.1f' % tick.y }}"/>
+    <text x="{{ chart.plot_left - 8 }}" y="{{ '%.1f' % (tick.y + 4) }}" text-anchor="end">{{ tick.label }}</text>
+    {% endfor %}
+    {% for bar in chart.bars %}
+    {% if bar.path %}<path class="bar bar-{{ bar.series }}" d="{{ bar.path }}"/>{% endif %}
+    <rect class="hit" x="{{ '%.1f' % (bar.x - 2) }}" y="{{ '%.1f' % ([bar.y, chart.height - 28 - 1]|min - 6) }}" width="{{ '%.1f' % (bar.width + 4) }}" height="{{ '%.1f' % (bar.height + 12) }}"
+          data-tip="{{ bar.tooltip }}" tabindex="0" aria-label="{{ bar.tooltip }}"/>
+    {% endfor %}
+    {% for x, label in chart.labels %}
+    <text x="{{ '%.1f' % x }}" y="{{ chart.height - 8 }}" text-anchor="middle">{{ label }}</text>
+    {% endfor %}
+  </svg>
+  {% endif %}
+</figure>
+{% endmacro %}
+
+{% macro empty_state(title, text, action_url=None, action_label=None, post=False) %}
+<div class="flex flex-col items-center justify-center px-6 py-14 text-center">
+  <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300" aria-hidden="true">
+    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+  </div>
+  <p class="mt-4 font-semibold">{{ title }}</p>
+  <p class="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">{{ text }}</p>
+  {% if action_url %}<a href="{{ action_url }}" class="btn-primary mt-5">{{ action_label }}</a>{% endif %}
+</div>
+{% endmacro %}
+
+{# One header field of the invoice form, highlighted by extraction confidence. #}
+{% macro field(name, label, form, invoice, errors_by_field, form_errors, editable, type="text", placeholder="", wide=False, inputmode=None) %}
+{% set parts = name.split('.') %}
+{% set value = form.get(parts[0]) if parts|length == 1 else (form.get(parts[0]) or {}).get(parts[1]) %}
+{% set score = invoice.confidence.get(name) if invoice.confidence else None %}
+{% set messages = errors_by_field.get(name, []) %}
+{% set form_error = form_errors.get(name) %}
+<div class="{{ 'sm:col-span-2' if wide }}">
+  <label class="label" for="f-{{ name }}">
+    <span>{{ label }}</span>
+    {% if invoice.extraction_model and invoice.extraction_model != 'failed' %}
+      {% if score is not none %}
+      <span class="{{ 'conf-dot-high' if score >= 0.9 else ('conf-dot-mid' if score >= 0.7 else 'conf-dot-low') }}" title="{{ score | confidence_label }}">{{ (score * 100) | round | int }}%</span>
+      {% elif value %}
+      {% else %}<span class="conf-dot-low" title="Pole nie zostało odczytane z dokumentu">brak</span>{% endif %}
+    {% endif %}
+  </label>
+  <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"
+         class="input {{ score | confidence_class if invoice.extraction_model else '' }} {{ 'input-error' if messages or form_error }}"
+         {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+         {% if not editable %}disabled{% endif %}
+         {% if messages or form_error %}aria-invalid="true" aria-describedby="e-{{ name }}"{% endif %}>
+  {% if form_error %}<p class="field-error" id="e-{{ name }}">{{ form_error }}</p>
+  {% elif messages %}<p class="field-error" id="e-{{ name }}">{{ messages | join(' ') }}</p>{% endif %}
+</div>
+{% endmacro %}

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}KSeF Hub – faktury z AI i KSeF 2.0{% endblock %}
+{% block content %}
+<section class="relative overflow-hidden">
+  <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_70%_-10%,--theme(--color-brand-100),transparent)] dark:bg-[radial-gradient(60rem_30rem_at_70%_-10%,--theme(--color-brand-950),transparent)]"></div>
+  <div class="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
+    <div>
+      {% if expired %}
+      <p class="mb-6 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900">
+        Sesja demo wygasła albo nie jesteś zalogowany. Uruchom demo ponownie – zajmie to sekundę.
+      </p>
+      {% endif %}
+      <p class="pill mb-5 bg-brand-50 text-brand-800 ring-brand-200 dark:bg-brand-950 dark:text-brand-200 dark:ring-brand-800">Projekt portfolio · KSeF 2.0 · FA(3)</p>
+      <h1 class="text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+        Od zdjęcia faktury do numeru KSeF – <span class="text-brand-600 dark:text-brand-400">w kilka kliknięć</span>.
+      </h1>
+      <p class="mt-5 max-w-xl text-lg text-slate-600 dark:text-slate-300">
+        KSeF Hub odczytuje fakturę z PDF-a lub skanu (OCR + model językowy), sprawdza NIP-y, sumy i stawki VAT,
+        generuje XML w strukturze <strong>FA(3)</strong> zgodny z oficjalnym schematem i wysyła go do
+        <strong>środowiska testowego KSeF 2.0</strong>, odbierając numer KSeF i UPO.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        {% if user %}
+        <a href="/panel" class="btn-primary px-6 py-3 text-base">Przejdź do panelu →</a>
+        {% else %}
+        <form method="post" action="/demo">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn-primary px-6 py-3 text-base" data-busy>Wypróbuj demo</button>
+        </form>
+        {% endif %}
+        <a href="https://github.com/Tomek93x/ksef-hub" class="btn-secondary px-6 py-3 text-base" rel="noopener">Kod źródłowy</a>
+      </div>
+      <p class="mt-4 text-sm text-slate-500 dark:text-slate-400">
+        Bez rejestracji. Konto demo z przykładowymi danymi fikcyjnej firmy, usuwane po 24&nbsp;h.
+      </p>
+    </div>
+
+    <div class="card relative p-5 sm:p-6" aria-hidden="true">
+      <div class="flex items-center justify-between">
+        <p class="text-sm font-semibold">FV/2026/12/101</p>
+        <span class="pill bg-emerald-50 text-emerald-800 ring-emerald-300 dark:bg-emerald-950 dark:text-emerald-200 dark:ring-emerald-800">✔ Przyjęta</span>
+      </div>
+      <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+        <div class="rounded-lg border-l-4 border-l-emerald-500 bg-slate-50 p-3 dark:bg-slate-800/60"><dt class="text-xs text-slate-500">NIP nabywcy</dt><dd class="font-medium">774-000-14-54 <span class="conf-dot-high">97%</span></dd></div>
+        <div class="rounded-lg border-l-4 border-l-amber-400 bg-amber-50/60 p-3 dark:bg-amber-950/30"><dt class="text-xs text-slate-500">Termin płatności</dt><dd class="font-medium">24.12.2026 <span class="conf-dot-mid">74%</span></dd></div>
+        <div class="rounded-lg border-l-4 border-l-emerald-500 bg-slate-50 p-3 dark:bg-slate-800/60"><dt class="text-xs text-slate-500">Netto</dt><dd class="font-medium">13 160,00 zł</dd></div>
+        <div class="rounded-lg border-l-4 border-l-emerald-500 bg-slate-50 p-3 dark:bg-slate-800/60"><dt class="text-xs text-slate-500">Brutto</dt><dd class="font-medium">16 186,80 zł</dd></div>
+      </dl>
+      <ol class="mt-5 space-y-2 text-sm">
+        <li class="flex gap-2"><span class="text-emerald-600">✔</span> Odczytano 31 pól (PDF, model AI)</li>
+        <li class="flex gap-2"><span class="text-emerald-600">✔</span> XML FA(3) zgodny ze schematem XSD</li>
+        <li class="flex gap-2"><span class="text-emerald-600">✔</span> Numer KSeF: <code class="truncate font-mono text-xs">8214466237-20261211-…-4C</code></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="mx-auto max-w-7xl px-4 sm:px-6">
+  <h2 class="text-2xl font-bold tracking-tight">Co pokazuje ten projekt</h2>
+  <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {% set features = [
+      ("Odczyt faktur z AI", "Tekst z PDF, OCR dla skanów (Tesseract), a potem model (Gemini za abstrakcją dostawcy) wypełnia schemat Pydantic. Każde pole ma ocenę pewności."),
+      ("Walidacja jak u księgowej", "Suma kontrolna NIP, zgodność pozycji z podsumowaniem, VAT liczony od sumy w stawce, daty i terminy. Pola o niskiej pewności są podświetlone."),
+      ("XML FA(3) + XSD", "Generator struktury FA(3) i walidacja względem oficjalnego schematu Ministerstwa Finansów przed każdą wysyłką."),
+      ("Klient KSeF 2.0", "Uwierzytelnienie podpisem XAdES certyfikatem, sesja interaktywna, AES-256 + RSA-OAEP, statusy, numer KSeF, UPO, pobieranie faktur zakupowych."),
+      ("Wysyłka bez duplikatów", "Kolejka arq + Redis, warunkowa zmiana statusu, unikalny indeks i id zadania: ta sama faktura nie trafi do KSeF dwa razy. Pełny log audytowy."),
+      ("Panel i raporty", "Filtry, statusy, podgląd XML, historia zdarzeń, eksport CSV i PDF, sprzedaż i zakupy w czasie, VAT do zapłaty."),
+    ] %}
+    {% for title, text in features %}
+    <div class="card p-5">
+      <h3 class="font-semibold">{{ title }}</h3>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{{ text }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
+  <h2 class="text-2xl font-bold tracking-tight">Przepływ faktury</h2>
+  <ol class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    {% for step, text in [("Wgranie", "PDF lub zdjęcie"), ("Odczyt", "tekst, OCR, model AI"), ("Weryfikacja", "walidacja i poprawki"), ("FA(3)", "XML zgodny z XSD"), ("KSeF", "numer KSeF i UPO")] %}
+    <li class="card flex items-start gap-3 p-4">
+      <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">{{ loop.index }}</span>
+      <span><span class="block text-sm font-semibold">{{ step }}</span><span class="text-xs text-slate-500 dark:text-slate-400">{{ text }}</span></span>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+<section class="mx-auto mt-14 max-w-7xl px-4 sm:px-6">
+  <div class="card grid gap-6 p-6 md:grid-cols-3">
+    <div>
+      <h2 class="font-semibold">Stos technologiczny</h2>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Python 3.13, FastAPI, SQLAlchemy 2 (async), PostgreSQL, Redis + arq, HTMX, Tailwind, lxml, cryptography. Kubernetes (k3s) + Helm, CI w GitHub Actions.</p>
+    </div>
+    <div>
+      <h2 class="font-semibold">Bezpieczeństwo</h2>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Klucze i certyfikaty tylko w sekretach klastra, nigdy w repozytorium ani logach. Aplikacja dopuszcza wyłącznie adres środowiska testowego KSeF.</p>
+    </div>
+    <div>
+      <h2 class="font-semibold">Tryb KSeF tej instancji</h2>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">
+        {% if ksef_mode == 'simulator' %}
+        <strong>Symulator KSeF</strong> – wysyłka trafia do symulatora wbudowanego w aplikację (brak certyfikatu testowego).
+        {% else %}
+        <strong>Środowisko TEST KSeF 2.0</strong> – faktury trafiają na serwery testowe Ministerstwa Finansów i nie mają mocy prawnej.
+        {% endif %}
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}

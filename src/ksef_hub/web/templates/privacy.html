@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Dane i prywatność – KSeF Hub{% endblock %}
+{% block content %}
+<article class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+  <h1 class="text-3xl font-bold tracking-tight">Dane i prywatność</h1>
+  <p class="mt-3 text-slate-600 dark:text-slate-300">KSeF Hub to publiczna wersja demonstracyjna projektu portfolio. Poniżej zasady obchodzenia się z danymi.</p>
+
+  <div class="mt-8 space-y-6 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+    <section class="card p-5">
+      <h2 class="text-base font-semibold text-slate-900 dark:text-white">Tylko dane testowe</h2>
+      <p class="mt-2">Nie wgrywaj prawdziwych faktur, danych firm ani osób. Do testów służą gotowe przykładowe faktury fikcyjnych firm (zakładka „Dodaj fakturę”) – NIP-y są losowe, z poprawną sumą kontrolną.</p>
+    </section>
+    <section class="card p-5">
+      <h2 class="text-base font-semibold text-slate-900 dark:text-white">Usuwanie po 24 godzinach</h2>
+      <p class="mt-2">Konto demo, wgrane pliki, faktury i historia zdarzeń są automatycznie usuwane po 24&nbsp;h. Wylogowanie usuwa je od razu. Aplikacja nie używa ciasteczek śledzących – tylko podpisane ciasteczko sesji.</p>
+    </section>
+    <section class="card p-5">
+      <h2 class="text-base font-semibold text-slate-900 dark:text-white">Odczyt dokumentów przez Google Gemini</h2>
+      {% if gemini %}
+      <p class="mt-2">Tekst wgranej faktury (a dla skanów bez warstwy tekstowej – obraz strony) jest wysyłany do usługi <strong>Google Gemini</strong> (Google LLC), która zwraca odczytane pola. Dlatego tym bardziej nie wgrywaj prawdziwych dokumentów.</p>
+      {% else %}
+      <p class="mt-2">Ta instancja działa bez klucza Gemini: pola odczytuje lokalny ekstraktor regułowy, a treść dokumentów nie opuszcza serwera. Wersja z kluczem wysyła tekst dokumentu do usługi <strong>Google Gemini</strong> – informuje o tym baner na górze strony.</p>
+      {% endif %}
+    </section>
+    <section class="card p-5" id="ksef">
+      <h2 class="text-base font-semibold text-slate-900 dark:text-white">KSeF: środowisko testowe {% if ksef_mode == 'simulator' %}i symulator{% endif %}</h2>
+      <p class="mt-2">Aplikacja łączy się wyłącznie ze <strong>środowiskiem testowym KSeF 2.0</strong> (api-test.ksef.mf.gov.pl) – adresy produkcyjne są blokowane w konfiguracji. Faktury wysłane do środowiska testowego nie mają mocy prawnej, a Ministerstwo Finansów może je okresowo usuwać.</p>
+      {% if ksef_mode == 'simulator' %}
+      <p class="mt-2 rounded-lg bg-violet-50 p-3 text-violet-900 dark:bg-violet-950 dark:text-violet-100"><strong>Ta instancja działa w trybie symulatora:</strong> nie ma skonfigurowanego certyfikatu testowego, więc faktury trafiają do symulatora KSeF wbudowanego w aplikację. Symulator zachowuje się jak API (statusy, numer KSeF z sumą kontrolną, UPO, faktury zakupowe), ale nic nie jest wysyłane do Ministerstwa Finansów.</p>
+      {% endif %}
+    </section>
+  </div>
+</article>
+{% endblock %}

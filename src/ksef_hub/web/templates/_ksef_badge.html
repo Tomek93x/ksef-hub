@@ -1,0 +1,15 @@
+{% if ksef_mode == 'simulator' %}
+<a href="/prywatnosc#ksef" data-ksef-mode="simulator"
+   class="pill bg-violet-50 text-violet-800 ring-violet-300 hover:bg-violet-100 dark:bg-violet-950 dark:text-violet-200 dark:ring-violet-800"
+   title="Brak certyfikatu testowego: wysyłka trafia do symulatora KSeF działającego w aplikacji, nie do serwerów Ministerstwa Finansów.">
+  <span class="h-2 w-2 rounded-full bg-violet-500" aria-hidden="true"></span>
+  Symulator KSeF
+</a>
+{% else %}
+<a href="/prywatnosc#ksef" data-ksef-mode="test"
+   class="pill bg-emerald-50 text-emerald-800 ring-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-200 dark:ring-emerald-800"
+   title="Wysyłka do środowiska TESTOWEGO KSeF 2.0 (api-test.ksef.mf.gov.pl). Faktury nie mają mocy prawnej.">
+  <span class="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+  KSeF TEST
+</a>
+{% endif %}

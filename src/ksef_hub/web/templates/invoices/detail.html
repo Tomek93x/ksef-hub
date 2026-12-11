@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field %}
+{% block title %}{{ invoice.number or ('Faktura #' ~ invoice.id) }} – KSeF Hub{% endblock %}
+{% block content %}
+{% set sale = invoice.direction == 'sale' %}
+{% set f = form %}
+<div class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+  {% if polling %}
+  <div hx-get="/faktury/{{ invoice.id }}/stan?v={{ version | urlencode }}" hx-trigger="every 2s" hx-swap="none" aria-hidden="true"></div>
+  {% endif %}
+
+  <nav class="text-sm text-slate-500 dark:text-slate-400" aria-label="Okruszki"><a href="/faktury" class="hover:underline">Faktury</a> <span aria-hidden="true">/</span> {{ invoice.number or ('#' ~ invoice.id) }}</nav>
+  <div class="mt-2 flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight">
+        {{ invoice.number or 'Faktura bez numeru' }} {{ invoice.status | status_badge }}
+      </h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        {{ 'Faktura sprzedaży' if sale else 'Faktura zakupowa' }}
+        {% if invoice.source == 'upload' and upload %}· z pliku <a href="/faktury/{{ invoice.id }}/plik" target="_blank" rel="noopener" class="underline">{{ upload.filename }}</a>{% endif %}
+        {% if invoice.source == 'ksef' %}· pobrana z KSeF{% endif %}
+        {% if invoice.extraction_model and invoice.extraction_model != 'failed' %}· odczyt: {{ invoice.extraction_model }}{% endif %}
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/faktury/{{ invoice.id }}/pdf" target="_blank" rel="noopener" class="btn-secondary btn-sm">PDF</a>
+      {% if invoice.xml %}<a href="/faktury/{{ invoice.id }}/xml?download=1" class="btn-secondary btn-sm">XML FA(3)</a>{% endif %}
+      {% if invoice.upo_xml %}<a href="/faktury/{{ invoice.id }}/upo" class="btn-secondary btn-sm">UPO</a>{% endif %}
+      {% if invoice.status not in ('queued', 'sent', 'accepted') %}
+      <form method="post" action="/faktury/{{ invoice.id }}/usun" data-confirm="Usunąć tę fakturę?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn-danger btn-sm">Usuń</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Lifecycle steps #}
+  {% if sale %}
+  {% set order = ['draft', 'validated', 'queued', 'sent', 'accepted'] %}
+  {% set current = order.index(invoice.status) if invoice.status in order else 3 %}
+  <ol class="mt-6 grid grid-cols-5 gap-2 text-xs" aria-label="Etapy">
+    {% for s in order %}
+    {% set label = InvoiceStatus(s).label if not (s == 'accepted' and invoice.status == 'rejected') else 'Odrzucona' %}
+    {% set done = loop.index0 < current or invoice.status == 'accepted' %}
+    {% set here = loop.index0 == current and invoice.status != 'accepted' %}
+    {% set failed = s == 'accepted' and invoice.status == 'rejected' %}
+    <li class="flex flex-col gap-1.5" {% if here %}aria-current="step"{% endif %}>
+      <span class="h-1.5 rounded-full {{ 'bg-rose-500' if failed else ('bg-brand-600 dark:bg-brand-400' if done or here else 'bg-slate-200 dark:bg-slate-800') }} {{ 'animate-pulse' if here and s in ('queued','sent') }}"></span>
+      <span class="{{ 'font-semibold text-slate-900 dark:text-white' if here or failed else 'text-slate-500 dark:text-slate-400' }}">{{ label }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-3">
+    <div class="space-y-6 lg:col-span-2">
+
+      {# KSeF result / progress #}
+      {% if invoice.status in ('queued', 'sent') %}
+      <div class="card flex items-center gap-4 p-5" role="status">
+        <span class="relative flex h-3 w-3" aria-hidden="true"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-75"></span><span class="relative inline-flex h-3 w-3 rounded-full bg-brand-600"></span></span>
+        <div>
+          <p class="font-semibold">{{ 'Czeka w kolejce na wysyłkę' if invoice.status == 'queued' else 'KSeF przetwarza fakturę' }}…</p>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Strona odświeży się sama. {% if ksef_mode == 'simulator' %}(symulator KSeF){% else %}(środowisko TEST KSeF){% endif %}</p>
+        </div>
+      </div>
+      {% elif invoice.status == 'accepted' %}
+      <div class="card border-emerald-200 p-5 dark:border-emerald-900">
+        <p class="text-sm font-semibold text-emerald-800 dark:text-emerald-300">✔ {{ 'Faktura przyjęta przez KSeF' if sale else 'Faktura zakupowa z KSeF' }}{% if invoice.ksef_mode == 'simulator' %} <span class="font-normal">(symulator)</span>{% elif invoice.ksef_mode == 'test' %} <span class="font-normal">(środowisko TEST)</span>{% endif %}</p>
+        <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+          <div><dt class="text-xs text-slate-500 dark:text-slate-400">Numer KSeF</dt><dd class="font-mono text-sm break-all">{{ invoice.ksef_number }}</dd></div>
+          <div><dt class="text-xs text-slate-500 dark:text-slate-400">Data przyjęcia</dt><dd>{{ invoice.ksef_acquired_at | date_pl }}</dd></div>
+          {% if invoice.ksef_invoice_ref %}<div class="sm:col-span-2"><dt class="text-xs text-slate-500 dark:text-slate-400">Numer referencyjny</dt><dd class="font-mono text-xs break-all">{{ invoice.ksef_invoice_ref }}</dd></div>{% endif %}
+        </dl>
+      </div>
+      {% elif invoice.status == 'rejected' %}
+      <div class="card border-rose-200 p-5 dark:border-rose-900" role="alert">
+        <p class="text-sm font-semibold text-rose-800 dark:text-rose-300">✕ KSeF odrzucił fakturę{% if invoice.ksef_status_code %} (kod {{ invoice.ksef_status_code }}){% endif %}</p>
+        <p class="mt-2 text-sm">{{ invoice.ksef_message }}</p>
+        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{% if invoice.xml and not invoice.ksef_invoice_ref %}To błąd przejściowy – możesz wysłać fakturę ponownie.{% else %}Popraw dane, zwaliduj fakturę i wyślij ją ponownie.{% endif %}</p>
+      </div>
+      {% endif %}
+
+      {% if pending %}
+      <div class="card p-5" role="status" aria-live="polite">
+        <div class="flex items-center gap-3">
+          <svg class="h-5 w-5 animate-spin text-brand-600" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          <p class="font-semibold">Odczytuję dokument…</p>
+        </div>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Wyciągam tekst{{ ' (OCR dla skanów)' }} i rozpoznaję pola{% if gemini %} modelem Gemini{% endif %}. Zwykle trwa to kilka sekund.</p>
+        <div class="mt-5 grid gap-4 sm:grid-cols-2" aria-hidden="true">
+          {% for _ in range(8) %}<div><div class="skeleton mb-2 h-3 w-24"></div><div class="skeleton h-9 w-full"></div></div>{% endfor %}
+        </div>
+        <div class="mt-6 space-y-2" aria-hidden="true">{% for _ in range(3) %}<div class="skeleton h-8 w-full"></div>{% endfor %}</div>
+      </div>
+      {% else %}
+
+      {% if invoice.extraction_model == 'failed' %}
+      <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-100" role="alert">
+        Nie udało się odczytać dokumentu automatycznie{% if not gemini %} (skan bez warstwy tekstowej wymaga OCR albo modelu Gemini){% endif %}. Uzupełnij pola ręcznie – walidacja pomoże znaleźć braki.
+      </div>
+      {% endif %}
+
+      {# Validation summary #}
+      {% if issues %}
+      {% set errors = issues | selectattr('severity', 'equalto', 'error') | list %}
+      {% set warnings = issues | rejectattr('severity', 'equalto', 'error') | list %}
+      <div class="card p-5">
+        <h2 class="card-title">Walidacja: {{ errors|length }} {{ 'błąd' if errors|length == 1 else 'błędów' }}, {{ warnings|length }} {{ 'uwaga' if warnings|length == 1 else 'uwag' }}</h2>
+        <ul class="mt-3 space-y-1.5 text-sm">
+          {% for i in errors %}<li class="flex gap-2"><span class="text-rose-600 dark:text-rose-400" aria-hidden="true">✕</span><span><span class="sr-only">Błąd: </span>{{ i.message }}</span></li>{% endfor %}
+          {% for i in warnings %}<li class="flex gap-2"><span class="text-amber-600 dark:text-amber-400" aria-hidden="true">!</span><span><span class="sr-only">Uwaga: </span>{{ i.message }}</span></li>{% endfor %}
+        </ul>
+      </div>
+      {% elif editable %}
+      <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100">✔ Dane przechodzą walidację.{% if invoice.status == 'draft' %} Kliknij „Zapisz i zwaliduj”, aby wygenerować XML FA(3).{% endif %}</div>
+      {% endif %}
+
+      {# Edit form #}
+      <form method="post" action="/faktury/{{ invoice.id }}" class="card" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="card-header">
+          <h2 class="card-title">Dane faktury</h2>
+          {% if invoice.extraction_model and invoice.extraction_model != 'failed' %}
+          <p class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400" aria-label="Legenda pewności odczytu">
+            Pewność odczytu: <span class="conf-dot-high">≥ 90%</span><span class="conf-dot-mid">70–89%</span><span class="conf-dot-low">&lt; 70% / brak</span>
+          </p>
+          {% endif %}
+        </div>
+        <fieldset class="space-y-8 p-5" {% if not editable %}disabled{% endif %}>
+          <legend class="sr-only">Dane faktury</legend>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {{ field("number", "Numer faktury", f, invoice, errors_by_field, form_errors, editable, wide=True) }}
+            {{ field("issue_date", "Data wystawienia", f, invoice, errors_by_field, form_errors, editable, type="date") }}
+            {{ field("sale_date", "Data sprzedaży", f, invoice, errors_by_field, form_errors, editable, type="date") }}
+            {{ field("place_of_issue", "Miejsce wystawienia", f, invoice, errors_by_field, form_errors, editable) }}
+            {{ field("currency", "Waluta", f, invoice, errors_by_field, form_errors, editable, placeholder="PLN") }}
+            {{ field("exchange_rate", "Kurs (dla walut obcych)", f, invoice, errors_by_field, form_errors, editable, inputmode="decimal") }}
+          </div>
+
+          <div class="grid gap-8 md:grid-cols-2">
+            {% for party, title in [("seller", "Sprzedawca"), ("buyer", "Nabywca")] %}
+            <div>
+              <h3 class="mb-3 text-sm font-semibold">{{ title }}</h3>
+              <div class="grid gap-3">
+                {{ field(party ~ ".name", "Nazwa", f, invoice, errors_by_field, form_errors, editable) }}
+                {{ field(party ~ ".nip", "NIP", f, invoice, errors_by_field, form_errors, editable, inputmode="numeric") }}
+                {{ field(party ~ ".address_line1", "Adres (ulica)", f, invoice, errors_by_field, form_errors, editable) }}
+                {{ field(party ~ ".address_line2", "Kod i miejscowość", f, invoice, errors_by_field, form_errors, editable) }}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div>
+            <div class="mb-3 flex items-center justify-between">
+              <h3 class="text-sm font-semibold">Pozycje</h3>
+              {% if editable %}<button type="button" class="btn-ghost btn-sm" data-add-line>+ Dodaj pozycję</button>{% endif %}
+            </div>
+            {% if errors_by_field.get('lines') %}<p class="field-error mb-2">{{ errors_by_field['lines'] | join(' ') }}</p>{% endif %}
+            <div class="-mx-5 overflow-x-auto px-5">
+            <table class="w-full min-w-[860px] text-sm">
+              <thead class="table-head">
+                <tr>
+                  <th class="w-8 px-1 py-2">#</th><th class="px-1 py-2">Nazwa</th><th class="w-20 px-1 py-2">Ilość</th><th class="w-16 px-1 py-2">J.m.</th>
+                  <th class="w-28 px-1 py-2">Cena netto</th><th class="w-28 px-1 py-2">Netto</th><th class="w-24 px-1 py-2">VAT %</th><th class="w-24 px-1 py-2">Kwota VAT</th><th class="w-28 px-1 py-2">Brutto</th>
+                  {% if editable %}<th class="w-10 px-1 py-2"><span class="sr-only">Usuń</span></th>{% endif %}
+                </tr>
+              </thead>
+              <tbody id="lines-body">
+              {% macro line_row(i, line, n) %}
+              <tr data-line class="align-top">
+                <td class="px-1 py-1.5 text-xs text-slate-500 tabular-nums">{{ n }}</td>
+                {% for key, mode in [("name", "text"), ("quantity", "decimal"), ("unit", "text"), ("unit_price_net", "decimal"), ("net", "decimal"), ("vat_rate", "rate"), ("vat", "decimal"), ("gross", "decimal")] %}
+                {% set path = "lines." ~ i ~ "." ~ key %}
+                {% set score = invoice.confidence.get(path) if (invoice.confidence and line) else None %}
+                {% set msgs = errors_by_field.get(path, []) %}
+                {% set ferr = form_errors.get(path) %}
+                <td class="px-1 py-1.5">
+                  {% if mode == "rate" %}
+                  <select name="{{ path }}" aria-label="Stawka VAT, pozycja {{ n }}" class="input input-sm {{ score | confidence_class if invoice.extraction_model and line else '' }} {{ 'input-error' if msgs or ferr }}">
+                    <option value=""></option>
+                    {% for r in VatRate %}<option value="{{ r.value }}" {{ 'selected' if line and line.get('vat_rate') == r.value }}>{{ r.label }}</option>{% endfor %}
+                  </select>
+                  {% else %}
+                  <input name="{{ path }}" value="{{ line.get(key) if line and line.get(key) is not none else '' }}" {% if mode == 'decimal' %}inputmode="decimal"{% endif %}
+                         aria-label="{{ {'name':'Nazwa','quantity':'Ilość','unit':'Jednostka','unit_price_net':'Cena netto','net':'Wartość netto','vat':'Kwota VAT','gross':'Brutto'}[key] }}, pozycja {{ n }}"
+                         class="input input-sm {{ 'text-right tabular-nums' if mode == 'decimal' }} {{ score | confidence_class if invoice.extraction_model and line else '' }} {{ 'input-error' if msgs or ferr }}"
+                         {% if msgs or ferr %}title="{{ ferr or (msgs | join(' ')) }}" aria-invalid="true"{% endif %}>
+                  {% endif %}
+                  {% if msgs or ferr %}<p class="field-error">{{ ferr or (msgs | join(' ')) }}</p>{% endif %}
+                </td>
+                {% endfor %}
+                {% if editable %}
+                <td class="px-1 py-1.5 text-center"><label class="inline-flex cursor-pointer items-center p-1.5 text-slate-400 hover:text-rose-600" title="Usuń pozycję przy zapisie"><input type="checkbox" name="lines.{{ i }}.delete" value="1" class="sr-only peer"><span class="peer-checked:text-rose-600" aria-hidden="true">✕</span><span class="sr-only">Usuń pozycję {{ n }}</span></label></td>
+                {% endif %}
+              </tr>
+              {% endmacro %}
+              {% for line in f.get('lines', []) %}{{ line_row(loop.index0, line, loop.index) }}{% endfor %}
+              </tbody>
+            </table>
+            </div>
+            {% if not f.get('lines') %}<p class="mt-3 text-center text-sm text-slate-500">Brak pozycji{% if editable %} – dodaj pierwszą{% endif %}.</p>{% endif %}
+            <template id="line-template">{{ line_row("__i__", None, "__n__") }}</template>
+          </div>
+
+          <div class="grid gap-8 md:grid-cols-2">
+            <div>
+              <h3 class="mb-3 text-sm font-semibold">Płatność</h3>
+              <div class="grid gap-3">
+                <div>
+                  <label class="label" for="f-payment_method"><span>Forma płatności</span>
+                    {% set pscore = invoice.confidence.get('payment_method') if invoice.confidence else None %}
+                    {% if invoice.extraction_model and invoice.extraction_model != 'failed' and pscore is not none %}<span class="{{ 'conf-dot-high' if pscore >= 0.9 else ('conf-dot-mid' if pscore >= 0.7 else 'conf-dot-low') }}">{{ (pscore * 100) | round | int }}%</span>{% endif %}
+                  </label>
+                  <select id="f-payment_method" name="payment_method" class="input {{ pscore | confidence_class if invoice.extraction_model else '' }}">
+                    <option value="">—</option>
+                    {% for m in PaymentMethod %}<option value="{{ m.value }}" {{ 'selected' if f.get('payment_method') == m.value }}>{{ m.label }}</option>{% endfor %}
+                  </select>
+                </div>
+                {{ field("payment_due", "Termin płatności", f, invoice, errors_by_field, form_errors, editable, type="date") }}
+                {{ field("bank_account", "Numer rachunku", f, invoice, errors_by_field, form_errors, editable, inputmode="numeric") }}
+                {{ field("exemption_basis", "Podstawa zwolnienia (dla „zw”)", f, invoice, errors_by_field, form_errors, editable) }}
+              </div>
+            </div>
+            <div>
+              <h3 class="mb-3 text-sm font-semibold">Podsumowanie</h3>
+              <div class="grid gap-3">
+                {{ field("total_net", "Razem netto", f, invoice, errors_by_field, form_errors, editable, inputmode="decimal") }}
+                {{ field("total_vat", "Razem VAT", f, invoice, errors_by_field, form_errors, editable, inputmode="decimal") }}
+                {{ field("total_gross", "Razem brutto", f, invoice, errors_by_field, form_errors, editable, inputmode="decimal") }}
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        {% if editable %}
+        <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
+          <button name="action" value="save" class="btn-secondary">Zapisz</button>
+          <button name="action" value="validate" class="btn-primary">Zapisz i zwaliduj</button>
+        </div>
+        {% elif not sale %}
+        <p class="border-t border-slate-200 px-5 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">Faktury zakupowe są tylko do odczytu – wystawił je dostawca.</p>
+        {% endif %}
+      </form>
+      {% endif %}
+
+      {# XML preview #}
+      {% if invoice.xml %}
+      <details class="card group">
+        <summary class="card-header cursor-pointer list-none">
+          <span class="card-title">Podgląd XML FA(3)</span>
+          <span class="text-xs text-slate-500 group-open:hidden">rozwiń</span>
+        </summary>
+        <pre class="xml-view max-h-[32rem] overflow-auto p-5 font-mono text-xs leading-relaxed"><code>{{ invoice.xml }}</code></pre>
+      </details>
+      {% endif %}
+    </div>
+
+    <aside class="space-y-6">
+      {% if sale and invoice.status in ('validated', 'rejected') and invoice.xml and not (invoice.status == 'rejected' and invoice.ksef_invoice_ref) %}
+      <div class="card p-5">
+        <h2 class="card-title">Wysyłka do KSeF</h2>
+        <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">XML FA(3) jest zgodny ze schematem. Wysyłka trafi do {{ '<strong>symulatora KSeF</strong>' | safe if ksef_mode == 'simulator' else '<strong>środowiska TEST</strong> KSeF 2.0' | safe }}.</p>
+        <form method="post" action="/faktury/{{ invoice.id }}/wyslij" class="mt-4">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn-primary w-full" data-busy>{{ 'Wyślij ponownie' if invoice.status == 'rejected' else 'Wyślij do KSeF' }}</button>
+        </form>
+        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Ponowne kliknięcie nie wyśle faktury drugi raz.</p>
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Historia zdarzeń</h2></div>
+        {% if timeline %}
+        <ol class="relative space-y-5 px-5 py-4">
+          {% for e in timeline %}
+          <li class="relative pl-6">
+            {% if not loop.last %}<span class="absolute top-4 left-[5px] h-[calc(100%+0.5rem)] w-px bg-slate-200 dark:bg-slate-800" aria-hidden="true"></span>{% endif %}
+            <span class="absolute top-1.5 left-0 h-[11px] w-[11px] rounded-full ring-2 ring-white dark:ring-slate-900 {{ 'bg-emerald-500' if e.kind in ('accepted','validated','imported') else ('bg-rose-500' if e.kind in ('rejected','send_failed','validation_failed','extraction_failed','xsd_failed') else 'bg-slate-400') }}" aria-hidden="true"></span>
+            <p class="text-sm">{{ e.message }}</p>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400"><time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at | date_pl }}</time> · {{ {'user': 'Ty', 'worker': 'system (kolejka)', 'system': 'system'}.get(e.actor, e.actor) }}</p>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <p class="px-5 py-6 text-sm text-slate-500">Brak zdarzeń.</p>
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}

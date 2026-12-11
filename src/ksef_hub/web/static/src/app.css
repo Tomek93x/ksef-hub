@@ -1,0 +1,125 @@
+/* Tailwind v4 input. Built in the Docker image (see Dockerfile, stage "assets"):
+   npx @tailwindcss/cli -i src/ksef_hub/web/static/src/app.css -o src/ksef_hub/web/static/app.css --minify */
+@import "tailwindcss";
+@source "../../templates";
+@source "../../templating.py";
+@source "../app.js";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe6fe;
+  --color-brand-200: #bfd3fe;
+  --color-brand-300: #93b4fd;
+  --color-brand-400: #608bfa;
+  --color-brand-500: #3b65f5;
+  --color-brand-600: #2547ea;
+  --color-brand-700: #1d36d7;
+  --color-brand-800: #1e2fae;
+  --color-brand-900: #1e2e89;
+  --color-brand-950: #171e53;
+}
+
+/* Chart roles (validated categorical slots 1–2; dark steps selected separately). */
+:root {
+  --chart-surface: #ffffff;
+  --chart-grid: #e5e7eb;
+  --chart-zero: #9ca3af;
+  --chart-text: #4b5563;
+  --series-sales: #257de0;
+  --series-purchases: #f47230;
+  --series-vat: #257de0;
+}
+.dark {
+  --chart-surface: #0f172a;
+  --chart-grid: #1f2937;
+  --chart-zero: #4b5563;
+  --chart-text: #9ca3af;
+  --series-sales: #338ced;
+  --series-purchases: #e76624;
+  --series-vat: #338ced;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition
+         disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility conf-dot {
+  @apply inline-flex items-center gap-1 rounded-full px-1.5 text-[10px] font-medium;
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+  [x-cloak], [hidden] { display: none !important; }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900; }
+  .card-header { @apply flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800; }
+  .card-title { @apply text-sm font-semibold text-slate-900 dark:text-slate-100; }
+
+  .btn-primary { @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400; }
+  .btn-secondary { @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50
+                   dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800; }
+  .btn-ghost { @apply btn text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800; }
+  .btn-danger { @apply btn text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950; }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+
+  .label { @apply mb-1 flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400; }
+  .input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs
+           placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 focus:outline-none
+           disabled:bg-slate-100 disabled:text-slate-500
+           dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-900; }
+  .input-sm { @apply px-2 py-1.5 text-xs; }
+  .input-error { @apply border-rose-500 ring-2 ring-rose-500/20 dark:border-rose-400; }
+  .field-error { @apply mt-1 text-xs text-rose-700 dark:text-rose-300; }
+
+  /* Extraction confidence: a left bar on the field + a small dot in the label. */
+  .conf-high { @apply border-l-4 border-l-emerald-500; }
+  .conf-mid  { @apply border-l-4 border-l-amber-400 bg-amber-50/60 dark:bg-amber-950/30; }
+  .conf-low  { @apply border-l-4 border-l-rose-500 bg-rose-50/60 dark:bg-rose-950/30; }
+  .conf-none { }
+  .conf-dot-high { @apply conf-dot bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300; }
+  .conf-dot-mid  { @apply conf-dot bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300; }
+  .conf-dot-low  { @apply conf-dot bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300; }
+
+  .skeleton { @apply animate-pulse rounded-md bg-slate-200 dark:bg-slate-800; }
+  .nav-link { @apply rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900
+              dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white; }
+  .nav-link-active { @apply bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white; }
+  .table-head { @apply bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase
+                dark:bg-slate-900/60 dark:text-slate-400; }
+  .kbd { @apply rounded border border-slate-300 bg-slate-100 px-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-800; }
+  .pill { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset; }
+}
+
+/* HTMX request indicators: skeleton rows while a filter request runs. */
+.htmx-indicator { display: none; }
+.htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: block; }
+.htmx-request .htmx-hide-on-request { opacity: .35; transition: opacity .15s; }
+
+/* Charts */
+.chart text { fill: var(--chart-text); font-size: 11px; font-family: var(--font-sans); }
+.chart .grid { stroke: var(--chart-grid); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .zero { stroke: var(--chart-zero); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .bar-sales { fill: var(--series-sales); }
+.chart .bar-purchases { fill: var(--series-purchases); }
+.chart .bar-vat { fill: var(--series-vat); }
+.chart .hit { fill: transparent; cursor: default; }
+.chart .hit:hover + path, .chart .bar.is-active { opacity: .8; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.swatch-sales { background: var(--series-sales); }
+.swatch-purchases { background: var(--series-purchases); }
+.swatch-vat { background: var(--series-vat); }
+#tooltip { position: fixed; z-index: 60; pointer-events: none; }
+
+/* XML preview */
+.xml-view { tab-size: 2; }
+.xml-view .t { color: #1d4ed8; } .dark .xml-view .t { color: #93c5fd; }
+.xml-view .a { color: #9333ea; } .dark .xml-view .a { color: #d8b4fe; }
+.xml-view .v { color: #047857; } .dark .xml-view .v { color: #6ee7b7; }

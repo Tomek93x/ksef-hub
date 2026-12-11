@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% from "_macros.html" import column_chart %}
+{% block title %}Panel – KSeF Hub{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-sm text-slate-500 dark:text-slate-400">Dzień dobry, {{ user.display_name }} · firma demo <span class="font-medium text-slate-700 dark:text-slate-200">{{ company_name }}</span> (NIP {{ own_nip | nip_pl }})</p>
+      <h1 class="mt-1 text-2xl font-bold tracking-tight">Panel</h1>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <form method="post" action="/panel/synchronizuj" hx-post="/panel/synchronizuj" hx-swap="none">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn-secondary" title="Pobierz faktury zakupowe wystawione na Twój NIP">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6"/><path d="M20 9A8 8 0 0 0 6.3 5.3L4 8m16 8-2.3 2.7A8 8 0 0 1 4 15"/></svg>
+          Pobierz zakupy z KSeF
+        </button>
+      </form>
+      <a href="/faktury/nowa" class="btn-primary">+ Dodaj fakturę</a>
+    </div>
+  </div>
+
+  {% if ksef_mode == 'simulator' %}
+  <div class="mt-5 flex items-start gap-3 rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100">
+    <span class="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-violet-500" aria-hidden="true"></span>
+    <p><strong>Tryb symulatora KSeF.</strong> Ta instancja nie ma certyfikatu do środowiska testowego, więc wysyłka i pobieranie faktur zakupowych działają na symulatorze wbudowanym w aplikację (te same statusy, numer KSeF i UPO). <a class="underline" href="/prywatnosc#ksef">Więcej</a></p>
+  </div>
+  {% endif %}
+
+  {# KPI tiles: current month vs previous month #}
+  {% macro delta(now, before, good_when_up=True) %}
+    {% if before and before != 0 %}
+      {% set pct = ((now - before) / (before|abs) * 100) | round | int %}
+      {% set up = pct >= 0 %}
+      <span class="text-xs font-medium {{ ('text-emerald-700 dark:text-emerald-400' if up == good_when_up else 'text-rose-700 dark:text-rose-400') if pct != 0 else 'text-slate-500' }}">
+        {{ '▲' if up else '▼' }} {{ pct|abs }}% <span class="font-normal text-slate-500 dark:text-slate-400">vs {{ previous.label }}</span>
+      </span>
+    {% else %}
+      <span class="text-xs text-slate-500 dark:text-slate-400">brak danych za {{ previous.label }}</span>
+    {% endif %}
+  {% endmacro %}
+  <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Podsumowanie miesiąca">
+    <div class="card p-5">
+      <p class="text-sm text-slate-500 dark:text-slate-400">Sprzedaż netto · {{ current.long_label }}</p>
+      <p class="mt-2 text-2xl font-semibold tabular-nums">{{ current.sales_net | money('zł') }}</p>
+      <p class="mt-1">{{ delta(current.sales_net, previous.sales_net) }}</p>
+    </div>
+    <div class="card p-5">
+      <p class="text-sm text-slate-500 dark:text-slate-400">Zakupy netto · {{ current.long_label }}</p>
+      <p class="mt-2 text-2xl font-semibold tabular-nums">{{ current.purchases_net | money('zł') }}</p>
+      <p class="mt-1">{{ delta(current.purchases_net, previous.purchases_net, False) }}</p>
+    </div>
+    <div class="card p-5">
+      <p class="text-sm text-slate-500 dark:text-slate-400">VAT do zapłaty · {{ current.long_label }}</p>
+      <p class="mt-2 text-2xl font-semibold tabular-nums">{{ current.vat_due | money('zł') }}</p>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">należny {{ current.sales_vat | money }} − naliczony {{ current.purchases_vat | money }}</p>
+    </div>
+    <div class="card p-5">
+      <p class="text-sm text-slate-500 dark:text-slate-400">Faktury sprzedaży</p>
+      <p class="mt-2 text-2xl font-semibold tabular-nums">{{ summary.counts.get('accepted', 0) }} <span class="text-base font-normal text-slate-500">w KSeF</span></p>
+      <p class="mt-1 flex flex-wrap gap-x-3 text-xs">
+        <a href="/faktury?direction=sale&status=draft" class="text-slate-600 hover:underline dark:text-slate-300">{{ summary.to_fix }} do poprawy</a>
+        <a href="/faktury?direction=sale&status=validated" class="text-slate-600 hover:underline dark:text-slate-300">{{ summary.counts.get('validated', 0) }} gotowe do wysyłki</a>
+        {% if summary.in_progress %}<span class="text-slate-600 dark:text-slate-300">{{ summary.in_progress }} w trakcie</span>{% endif %}
+      </p>
+    </div>
+  </section>
+
+  <section class="mt-6 grid gap-6 lg:grid-cols-5">
+    <div class="card lg:col-span-3">
+      <div class="card-header">
+        <h2 class="card-title">Sprzedaż i zakupy netto (PLN)</h2>
+        <div class="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300" aria-hidden="true">
+          <span class="flex items-center gap-1.5"><span class="swatch swatch-sales"></span>Sprzedaż</span>
+          <span class="flex items-center gap-1.5"><span class="swatch swatch-purchases"></span>Zakupy</span>
+        </div>
+      </div>
+      <div class="p-5">
+        {{ column_chart(sales_chart, "Sprzedaż i zakupy netto", "ostatnie 6 miesięcy, faktury przyjęte przez KSeF") }}
+        <details class="mt-3 text-sm">
+          <summary class="cursor-pointer text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Pokaż jako tabelę</summary>
+          <table class="mt-2 w-full text-right tabular-nums">
+            <thead class="table-head"><tr><th class="px-2 py-1.5 text-left">Miesiąc</th><th class="px-2 py-1.5">Sprzedaż netto</th><th class="px-2 py-1.5">Zakupy netto</th></tr></thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for m in months %}<tr><td class="px-2 py-1.5 text-left">{{ m.long_label }}</td><td class="px-2 py-1.5">{{ m.sales_net | money }}</td><td class="px-2 py-1.5">{{ m.purchases_net | money }}</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </details>
+      </div>
+    </div>
+    <div class="card lg:col-span-2">
+      <div class="card-header">
+        <h2 class="card-title">VAT do zapłaty (PLN)</h2>
+        <span class="text-xs text-slate-500 dark:text-slate-400">należny − naliczony</span>
+      </div>
+      <div class="p-5">
+        {{ column_chart(vat_chart, "VAT do zapłaty", "VAT należny minus naliczony w ostatnich 6 miesiącach") }}
+        <details class="mt-3 text-sm">
+          <summary class="cursor-pointer text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Pokaż jako tabelę</summary>
+          <table class="mt-2 w-full text-right tabular-nums">
+            <thead class="table-head"><tr><th class="px-2 py-1.5 text-left">Miesiąc</th><th class="px-2 py-1.5">Należny</th><th class="px-2 py-1.5">Naliczony</th><th class="px-2 py-1.5">Do zapłaty</th></tr></thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for m in months %}<tr><td class="px-2 py-1.5 text-left">{{ m.long_label }}</td><td class="px-2 py-1.5">{{ m.sales_vat | money }}</td><td class="px-2 py-1.5">{{ m.purchases_vat | money }}</td><td class="px-2 py-1.5 font-medium">{{ m.vat_due | money }}</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </details>
+        <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Uproszczenie na potrzeby demo: tylko faktury w PLN przyjęte przez KSeF, data wystawienia jako okres.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card mt-6">
+    <div class="card-header">
+      <h2 class="card-title">Ostatnie zdarzenia</h2>
+      <a href="/faktury" class="text-xs font-medium text-brand-700 hover:underline dark:text-brand-300">Wszystkie faktury →</a>
+    </div>
+    {% if events %}
+    <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+      {% for e in events %}
+      <li class="flex items-start gap-3 px-5 py-3 text-sm">
+        <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full {{ 'bg-emerald-500' if e.kind in ('accepted','validated','imported','purchases_synced') else ('bg-rose-500' if e.kind in ('rejected','send_failed','validation_failed','extraction_failed') else 'bg-slate-400') }}" aria-hidden="true"></span>
+        <div class="min-w-0 flex-1">
+          {% if e.invoice_id %}<a href="/faktury/{{ e.invoice_id }}" class="hover:underline">{{ e.message }}</a>{% else %}{{ e.message }}{% endif %}
+        </div>
+        <time class="shrink-0 text-xs text-slate-500 tabular-nums dark:text-slate-400" datetime="{{ e.created_at.isoformat() }}">{{ e.created_at | date_pl }}</time>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="px-5 py-8 text-center text-sm text-slate-500">Jeszcze nic się nie wydarzyło.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state %}
+{% block title %}Faktury – KSeF Hub{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Faktury</h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Sprzedaż wysyłana do KSeF i zakupy pobrane z KSeF.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {% set qs = filters.query_params(page=None) | urlencode %}
+      <a href="/faktury/eksport.csv{{ '?' ~ qs if qs }}" class="btn-secondary btn-sm" download>Eksport CSV</a>
+      <a href="/faktury/eksport.pdf{{ '?' ~ qs if qs }}" class="btn-secondary btn-sm" download>Eksport PDF</a>
+      <a href="/faktury/nowa" class="btn-primary btn-sm">+ Dodaj fakturę</a>
+    </div>
+  </div>
+
+  <form id="filters" method="get" action="/faktury" class="card mt-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6"
+        hx-get="/faktury" hx-trigger="change, input from:#q delay:350ms, submit" hx-target="#results" hx-select="#results"
+        hx-swap="outerHTML" hx-push-url="true" hx-indicator="#results" role="search">
+    <div class="lg:col-span-2">
+      <label class="label" for="q">Szukaj</label>
+      <input id="q" name="q" type="search" value="{{ filters.q or '' }}" placeholder="Numer, kontrahent, NIP, nr KSeF" class="input">
+    </div>
+    <div>
+      <label class="label" for="direction">Rodzaj</label>
+      <select id="direction" name="direction" class="input">
+        <option value="">Wszystkie</option>
+        {% for d in Direction %}<option value="{{ d.value }}" {{ 'selected' if filters.direction == d.value }}>{{ d.label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="label" for="status">Status</label>
+      <select id="status" name="status" class="input">
+        <option value="">Wszystkie</option>
+        {% for s in InvoiceStatus %}<option value="{{ s.value }}" {{ 'selected' if filters.status == s.value }}>{{ s.label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="label" for="date_from">Wystawiona od</label>
+      <input id="date_from" name="date_from" type="date" value="{{ filters.date_from or '' }}" class="input">
+    </div>
+    <div>
+      <label class="label" for="date_to">do</label>
+      <input id="date_to" name="date_to" type="date" value="{{ filters.date_to or '' }}" class="input">
+    </div>
+    <noscript><button class="btn-primary sm:col-span-2 lg:col-span-6">Filtruj</button></noscript>
+  </form>
+
+  <div id="results" class="card mt-4 overflow-hidden">
+    {# Skeleton shown while HTMX fetches filtered results #}
+    <div class="htmx-indicator p-4" aria-hidden="true">
+      {% for _ in range(6) %}<div class="flex items-center gap-4 py-3"><div class="skeleton h-4 w-28"></div><div class="skeleton h-4 flex-1"></div><div class="skeleton h-4 w-20"></div><div class="skeleton h-5 w-20 rounded-full"></div></div>{% endfor %}
+    </div>
+    <div class="htmx-hide-on-request">
+    {% if page.items %}
+      <div class="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+        <span>{{ page.total }} {{ 'faktura' if page.total == 1 else ('faktury' if page.total % 10 in (2,3,4) and page.total % 100 not in (12,13,14) else 'faktur') }}</span>
+        {% if filters.active %}<a href="/faktury" class="font-medium text-brand-700 hover:underline dark:text-brand-300">Wyczyść filtry</a>{% endif %}
+      </div>
+      <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="table-head">
+          <tr>
+            <th scope="col" class="px-4 py-2.5">Numer</th>
+            <th scope="col" class="px-4 py-2.5">Data</th>
+            <th scope="col" class="px-4 py-2.5">Kontrahent</th>
+            <th scope="col" class="px-4 py-2.5 text-right">Brutto</th>
+            <th scope="col" class="px-4 py-2.5">Status</th>
+            <th scope="col" class="hidden px-4 py-2.5 xl:table-cell">Numer KSeF</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for inv in page.items %}
+          {% set sale = inv.direction == 'sale' %}
+          <tr class="group relative hover:bg-slate-50 dark:hover:bg-slate-800/50">
+            <td class="px-4 py-3">
+              <a href="/faktury/{{ inv.id }}" class="font-medium after:absolute after:inset-0 group-hover:text-brand-700 dark:group-hover:text-brand-300">{{ inv.number or ('Faktura #' ~ inv.id) }}</a>
+              <div class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{{ '↗ sprzedaż' if sale else '↙ zakup' }}{% if inv.source == 'upload' %} · z pliku{% endif %}</div>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap tabular-nums">{{ inv.issue_date | date_pl }}</td>
+            <td class="max-w-64 px-4 py-3">
+              <div class="truncate">{{ (inv.buyer_name if sale else inv.seller_name) or '—' }}</div>
+              <div class="text-xs text-slate-500 tabular-nums dark:text-slate-400">NIP {{ (inv.buyer_nip if sale else inv.seller_nip) | nip_pl }}</div>
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap tabular-nums">{{ inv.total_gross | money(inv.currency) }}</td>
+            <td class="px-4 py-3">{{ inv.status | status_badge }}</td>
+            <td class="hidden px-4 py-3 font-mono text-xs text-slate-500 xl:table-cell dark:text-slate-400">{{ inv.ksef_number or '' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% if page.pages > 1 %}
+      <nav class="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm dark:border-slate-800" aria-label="Strony">
+        {% if page.page > 1 %}<a class="btn-secondary btn-sm" href="/faktury?{{ filters.query_params(page=page.page - 1) | urlencode }}">← Poprzednia</a>{% else %}<span></span>{% endif %}
+        <span class="text-slate-500 dark:text-slate-400">Strona {{ page.page }} z {{ page.pages }}</span>
+        {% if page.page < page.pages %}<a class="btn-secondary btn-sm" href="/faktury?{{ filters.query_params(page=page.page + 1) | urlencode }}">Następna →</a>{% else %}<span></span>{% endif %}
+      </nav>
+      {% endif %}
+    {% elif filters.active %}
+      {{ empty_state("Brak faktur dla tych filtrów", "Zmień kryteria albo wyczyść filtry, aby zobaczyć wszystkie faktury.", "/faktury", "Wyczyść filtry") }}
+    {% else %}
+      {{ empty_state("Nie masz jeszcze faktur", "Wgraj PDF lub zdjęcie faktury albo użyj jednej z przykładowych – odczytamy pola automatycznie.", "/faktury/nowa", "Dodaj pierwszą fakturę") }}
+    {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
