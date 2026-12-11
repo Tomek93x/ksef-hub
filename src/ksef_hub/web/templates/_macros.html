@@ -49,7 +49,8 @@
     {% if invoice.extraction_model and invoice.extraction_model != 'failed' %}
       {% if score is not none %}
       <span class="{{ 'conf-dot-high' if score >= 0.9 else ('conf-dot-mid' if score >= 0.7 else 'conf-dot-low') }}" title="{{ score | confidence_label }}">{{ (score * 100) | round | int }}%</span>
-      {% elif not value and required %}<span class="conf-dot-low" title="Pole nie zostało odczytane z dokumentu">brak</span>{% endif %}
+      {% elif value is not none and value != '' %}<span class="conf-dot-none" title="Model nie ocenił pewności tego pola – sprawdź je">brak oceny</span>
+      {% elif required %}<span class="conf-dot-low" title="Pole nie zostało odczytane z dokumentu">brak</span>{% endif %}
     {% endif %}
   </label>
   <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"

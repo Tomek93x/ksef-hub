@@ -177,9 +177,10 @@
                 {% set score = invoice.confidence.get(path) if (invoice.confidence and line) else None %}
                 {% set msgs = errors_by_field.get(path, []) %}
                 {% set ferr = form_errors.get(path) %}
+                {% set unrated = invoice.extraction_model and invoice.extraction_model != 'failed' and line and score is none and line.get(key) not in (none, '') %}
                 <td class="px-1 py-1.5">
                   {% if mode == "rate" %}
-                  <select name="{{ path }}" aria-label="Stawka VAT, pozycja {{ n }}" class="input input-sm {{ score | confidence_class if invoice.extraction_model and line else '' }} {{ 'input-error' if msgs or ferr }}">
+                  <select name="{{ path }}" aria-label="Stawka VAT, pozycja {{ n }}" {% if unrated and not (msgs or ferr) %}title="Brak oceny pewności – sprawdź wartość" data-unrated{% endif %} class="input input-sm {{ score | confidence_class if invoice.extraction_model and line else '' }} {{ 'input-error' if msgs or ferr }}">
                     <option value=""></option>
                     {% for r in VatRate %}<option value="{{ r.value }}" {{ 'selected' if line and line.get('vat_rate') == r.value }}>{{ r.label }}</option>{% endfor %}
                   </select>
@@ -187,7 +188,7 @@
                   <input name="{{ path }}" value="{{ line.get(key) if line and line.get(key) is not none else '' }}" {% if mode == 'decimal' %}inputmode="decimal"{% endif %}
                          aria-label="{{ {'name':'Nazwa','quantity':'Ilość','unit':'Jednostka','unit_price_net':'Cena netto','net':'Wartość netto','vat':'Kwota VAT','gross':'Brutto'}[key] }}, pozycja {{ n }}"
                          class="input input-sm {{ 'text-right tabular-nums' if mode == 'decimal' }} {{ score | confidence_class if invoice.extraction_model and line else '' }} {{ 'input-error' if msgs or ferr }}"
-                         {% if msgs or ferr %}title="{{ ferr or (msgs | join(' ')) }}" aria-invalid="true"{% endif %}>
+                         {% if msgs or ferr %}title="{{ ferr or (msgs | join(' ')) }}" aria-invalid="true"{% elif unrated %}title="Brak oceny pewności – sprawdź wartość" data-unrated{% endif %}>
                   {% endif %}
                   {% if msgs or ferr %}<p class="field-error">{{ ferr or (msgs | join(' ')) }}</p>{% endif %}
                 </td>
@@ -212,7 +213,7 @@
                 <div>
                   <label class="label" for="f-payment_method"><span>Forma płatności</span>
                     {% set pscore = invoice.confidence.get('payment_method') if invoice.confidence else None %}
-                    {% if invoice.extraction_model and invoice.extraction_model != 'failed' and pscore is not none %}<span class="{{ 'conf-dot-high' if pscore >= 0.9 else ('conf-dot-mid' if pscore >= 0.7 else 'conf-dot-low') }}">{{ (pscore * 100) | round | int }}%</span>{% endif %}
+                    {% if invoice.extraction_model and invoice.extraction_model != 'failed' %}{% if pscore is not none %}<span class="{{ 'conf-dot-high' if pscore >= 0.9 else ('conf-dot-mid' if pscore >= 0.7 else 'conf-dot-low') }}" title="{{ pscore | confidence_label }}">{{ (pscore * 100) | round | int }}%</span>{% elif f.get('payment_method') %}<span class="conf-dot-none" title="Model nie ocenił pewności tego pola – sprawdź je">brak oceny</span>{% endif %}{% endif %}
                   </label>
                   <select id="f-payment_method" name="payment_method" class="input {{ pscore | confidence_class if invoice.extraction_model else '' }}">
                     <option value="">—</option>

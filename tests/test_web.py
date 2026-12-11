@@ -15,6 +15,7 @@ from ksef_hub.config import get_settings
 from ksef_hub.db import get_sessionmaker
 from ksef_hub.extraction.rules import RuleBasedExtractor
 from ksef_hub.ksef.simulator import SimulatedKsef
+from ksef_hub.models import Invoice
 from ksef_hub.services.limits import RateLimiter
 from ksef_hub.web.app import create_app
 
@@ -264,3 +265,33 @@ async def test_other_users_invoices_are_not_visible(
         await login(other)
         assert (await other.get(url)).status_code == 404
         assert (await other.get(f"{url}/pdf")).status_code == 404
+
+
+async def test_fields_without_a_confidence_score_say_so(client: httpx.AsyncClient) -> None:
+    """Gemini sometimes scores only some fields: a filled field without a score shows
+    "brak oceny" instead of an empty spot; an empty required field still shows "brak"."""
+    token = await login(client)
+    response = await client.post("/faktury/przyklad/poprawna", data={"csrf_token": token})
+    url = response.headers["location"]
+    invoice_id = int(url.rsplit("/", 1)[1])
+    async with get_sessionmaker()() as session:
+        invoice = await session.get(Invoice, invoice_id)
+        assert invoice and invoice.confidence.get("number") is not None
+        unscored = {"number", "payment_method", "lines.0.name"}
+        invoice.confidence = {k: v for k, v in invoice.confidence.items() if k not in unscored}
+        invoice.data = {**invoice.data, "payment_method": "6", "place_of_issue": None}
+        await session.commit()
+
+    page = (await client.get(url)).text
+    label = re.search(r'<label class="label" for="f-number">.*?</label>', page, re.S)
+    assert label and "brak oceny" in label.group(0) and "%" not in label.group(0)
+    payment = re.search(r'<label class="label" for="f-payment_method">.*?</label>', page, re.S)
+    assert payment and "brak oceny" in payment.group(0)
+    line_name = re.search(r'<input name="lines\.0\.name"[^>]*>', page)
+    assert line_name and "data-unrated" in line_name.group(0)
+    assert "data-unrated" not in re.search(r'<input name="lines\.0\.net"[^>]*>', page).group(0)  # type: ignore[union-attr]
+    # Scored fields keep their percentage; an empty optional field gets no badge.
+    issue = re.search(r'<label class="label" for="f-issue_date">.*?</label>', page, re.S)
+    assert issue and "%" in issue.group(0) and "brak" not in issue.group(0)
+    place = re.search(r'<label class="label" for="f-place_of_issue">.*?</label>', page, re.S)
+    assert place and "brak" not in place.group(0)
