@@ -49,6 +49,11 @@ def main() -> None:
             shot(page, f"landing{suffix}")
             page.click("text=Wypróbuj demo")
             page.wait_for_url("**/panel")
+            # In KSeF TEST mode the purchase sync runs in the worker a few seconds after login.
+            try:
+                wait_until(page, "Synchronizacja z KSeF", timeout=40)
+            except TimeoutError:
+                print("purchase sync not visible yet; taking the dashboard anyway")
             shot(page, f"dashboard{suffix}", full=True)
             if scheme == "dark":
                 context.close()

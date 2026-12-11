@@ -31,5 +31,11 @@ def configure_logging(fmt: str = "text", level: int = logging.INFO) -> None:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level)
+    # The arq CLI attaches its own handler to the "arq" loggers before the worker starts;
+    # with ours on the root every line would be printed twice (plain and JSON).
+    for name in ("arq", "arq.worker", "arq.jobs", "arq.connections"):
+        named = logging.getLogger(name)
+        named.handlers.clear()
+        named.propagate = True
     # httpx logs full URLs at INFO; keep it quiet.
     logging.getLogger("httpx").setLevel(logging.WARNING)
