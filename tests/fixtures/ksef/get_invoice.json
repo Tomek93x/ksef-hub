@@ -1,0 +1,7 @@
+{
+ "status": 400,
+ "headers": {
+  "content-type": "application/problem+json; charset=utf-8"
+ },
+ "body": "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Żądanie jest nieprawidłowe.\",\"instance\":\"/v2/invoices/ksef/4710413245-20261211-783A8B400000-38\",\"errors\":[{\"code\":21165,\"description\":\"Faktura o podanym numerze KSeF nie jest jeszcze dostępna.\",\"details\":[\"Faktura o numerze KSeF 4710413245-20261211-783A8B400000-38 została przetworzona, ale nie jest jeszcze dostępna do pobrania. Spróbuj ponownie później.\"]}],\"traceId\":\"2f3f99bfbed1a36aa9a6323e42413bea\",\"timestamp\":\"2026-12-11T16:05:59.6663687+00:00\"}"
+}

@@ -1,0 +1,7 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8"
+ },
+ "body": "{\"ordinalNumber\":1,\"invoiceNumber\":\"FV/2026/12/5155\",\"ksefNumber\":\"4710413245-20261211-783A8B400000-38\",\"referenceNumber\":\"20261211-EE-3745C39000-4BE08EBCA8-0D\",\"invoiceHash\":\"lZNlVhgHnOSHg4msT557zLaSBT3ZHrUXTVvqNoqf0+A=\",\"acquisitionDate\":\"2026-12-11T16:05:57.5140314+00:00\",\"invoicingDate\":\"2026-12-11T16:05:57.4338608+00:00\",\"upoDownloadUrl\":\"https://api-test.ksef.mf.gov.pl/storage/02/20261211-so-3745bea000-4be6f4d1f0-ac/invoice-upo/upo_4710413245-20261211-783A8B400000-38.xml?skoid=REDACTED&sktid=647754c7-3974-4442-a425-c61341b61c69&skt=2026-12-11T01%3A13%3A14Z&ske=2026-12-18T01%3A13%3A14Z&sks=b&skv=2025-01-05&sv=2025-01-05&st=2026-12-11T16%3A00%3A59Z&se=2026-12-14T16%3A05%3A59Z&sr=b&sp=r&sig=REDACTED\",\"upoDownloadUrlExpirationDate\":\"2026-12-14T16:05:59.509735+00:00\",\"invoicingMode\":\"Online\",\"status\":{\"code\":200,\"description\":\"Sukces\"}}"
+}

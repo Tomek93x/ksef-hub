@@ -1,0 +1,7 @@
+{
+ "status": 400,
+ "headers": {
+  "content-type": "application/problem+json; charset=utf-8"
+ },
+ "body": "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Żądanie jest nieprawidłowe.\",\"instance\":\"/v2/invoices/query/metadata\",\"errors\":[{\"code\":21001,\"description\":\"Nieczytelna treść.\",\"details\":[\"Invalid value in field 'subjectType'.\"]}],\"traceId\":\"5dbc0f7e95ceac2459aafad9f0a3c1b6\",\"timestamp\":\"2026-12-11T16:06:01.8536108+00:00\"}"
+}

@@ -1,0 +1,7 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8"
+ },
+ "body": "{\"status\":{\"code\":200,\"description\":\"Sesja interaktywna przetworzona pomyślnie\"},\"dateCreated\":\"2026-12-11T16:05:57.3549594+00:00\",\"dateUpdated\":\"2026-12-11T16:05:59+00:00\",\"validUntil\":\"2026-12-12T04:05:57.3549594+00:00\",\"upo\":{\"pages\":[{\"referenceNumber\":\"20261211-EU-374658F000-944E45C396-F5\",\"downloadUrl\":\"https://api-test.ksef.mf.gov.pl/storage/02/20261211-so-3745bea000-4be6f4d1f0-ac/session-upo/upo_00.xml?skoid=REDACTED&sktid=647754c7-3974-4442-a425-c61341b61c69&skt=2026-12-11T01%3A13%3A14Z&ske=2026-12-18T01%3A13%3A14Z&sks=b&skv=2025-01-05&sv=2025-01-05&st=2026-12-11T16%3A01%3A01Z&se=2026-12-14T16%3A06%3A01Z&sr=b&sp=r&sig=REDACTED\",\"downloadUrlExpirationDate\":\"2026-12-14T16:06:01.7651638+00:00\"}]},\"invoiceCount\":1,\"successfulInvoiceCount\":1}"
+}

@@ -1,0 +1,7 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8"
+ },
+ "body": "{\"startDate\":\"2026-12-11T16:05:56.1531424+00:00\",\"authenticationMethodInfo\":{\"category\":{\"code\":\"XadesSignature\",\"rawCode\":\"XadesSignature\",\"displayName\":\"Podpis XAdES\"},\"code\":\"xades.qualified-certificate\",\"displayName\":\"xades.qualified-certificate\"},\"status\":{\"code\":200,\"description\":\"Uwierzytelnianie zakończone sukcesem\"},\"isTokenRedeemed\":false}"
+}

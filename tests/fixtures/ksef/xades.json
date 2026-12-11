@@ -1,0 +1,7 @@
+{
+ "status": 202,
+ "headers": {
+  "content-type": "application/json; charset=utf-8"
+ },
+ "body": "{\"referenceNumber\":\"20261211-AU-3745747000-4BE69A9B51-D8\",\"authenticationToken\":{\"token\":\"test-jwt-1\",\"validUntil\":\"2026-12-11T16:50:56.1939793+00:00\"}}"
+}

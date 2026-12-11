@@ -1,0 +1,7 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8"
+ },
+ "body": "{\"accessToken\":{\"token\":\"test-jwt-1\",\"validUntil\":\"2026-12-11T16:20:56.1531424+00:00\"},\"refreshToken\":{\"token\":\"test-jwt-2\",\"validUntil\":\"2026-12-18T16:05:56.1531424+00:00\"}}"
+}

@@ -1,0 +1,7 @@
+{
+ "status": 201,
+ "headers": {
+  "content-type": "application/json; charset=utf-8"
+ },
+ "body": "{\"referenceNumber\":\"20261211-SO-3745BEA000-4BE6F4D1F0-AC\",\"validUntil\":\"2026-12-12T04:05:57.3549594+00:00\"}"
+}

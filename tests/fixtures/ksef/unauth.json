@@ -1,0 +1,7 @@
+{
+ "status": 401,
+ "headers": {
+  "content-type": "application/problem+json"
+ },
+ "body": "{\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"Wymagane jest uwierzytelnienie.\",\"instance\":\"/v2/sessions/20261211-SO-3745BEA000-4BE6F4D1F0-AC\",\"traceId\":\"09f871c0d40119857b1a58a8c110c19b\",\"timestamp\":\"2026-12-11T16:06:01.8985149+00:00\"}"
+}

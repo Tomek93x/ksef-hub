@@ -1,0 +1,7 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8"
+ },
+ "body": "{\"hasMore\":false,\"isTruncated\":false,\"invoices\":[{\"ksefNumber\":\"4710413245-20261211-783A8B400000-38\",\"invoiceNumber\":\"FV/2026/12/5155\",\"issueDate\":\"2026-12-11\",\"invoicingDate\":\"2026-12-11T16:05:57.43386+00:00\",\"acquisitionDate\":\"2026-12-11T16:05:57.514031+00:00\",\"permanentStorageDate\":\"2026-12-11T16:05:59.631404+00:00\",\"seller\":{\"nip\":\"4710413245\",\"name\":\"Demo Sprzedawca Sp. z o.o.\"},\"buyer\":{\"identifier\":{\"type\":\"Nip\",\"value\":\"3101620757\"},\"name\":\"Demo Nabywca S.A.\"},\"netAmount\":1600,\"grossAmount\":1950,\"vatAmount\":350,\"currency\":\"PLN\",\"invoicingMode\":\"Online\",\"invoiceType\":\"Vat\",\"formCode\":{\"systemCode\":\"FA (3)\",\"schemaVersion\":\"1-0E\",\"value\":\"FA\"},\"isSelfInvoicing\":false,\"hasAttachment\":false,\"invoiceHash\":\"lZNlVhgHnOSHg4msT557zLaSBT3ZHrUXTVvqNoqf0+A=\"}]}"
+}

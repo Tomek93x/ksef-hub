@@ -1,0 +1,7 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/json; charset=utf-8"
+ },
+ "body": "{\"challenge\":\"20261211-CR-3745708000-944CFFCB1C-CC\",\"timestamp\":\"2026-12-11T16:05:56.1045781+00:00\",\"timestampMs\":1797005156104,\"clientIp\":\"203.0.113.10\"}"
+}
