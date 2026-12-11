@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     # Extraction
     llm_provider: Literal["fake", "gemini"] = "fake"
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"  # pinned: docs/deploy.md
     ocr_language: str = "pol+eng"
     max_upload_mb: int = 5
 

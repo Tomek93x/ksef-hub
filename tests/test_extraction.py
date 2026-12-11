@@ -16,7 +16,7 @@ from ksef_hub.extraction.rules import RuleBasedExtractor, extract_rules, parse_d
 from ksef_hub.extraction.text import ExtractedText, UnsupportedFileError, extract_text, sniff_type
 from ksef_hub.pdf import invoice_pdf
 
-GEMINI_URL = f"{API_BASE}/models/gemini-2.5-flash:generateContent"
+GEMINI_URL = f"{API_BASE}/models/gemini-3.5-flash-lite:generateContent"
 
 
 def test_rule_extractor_reads_back_a_generated_pdf() -> None:
@@ -83,7 +83,7 @@ def gemini_answer(payload: dict[str, object]) -> httpx.Response:
         200,
         json={
             "candidates": [{"content": {"parts": [{"text": json.dumps(payload)}]}}],
-            "modelVersion": "gemini-2.5-flash-001",
+            "modelVersion": "3.5-flash-lite-07-2026",
         },
     )
 
@@ -110,7 +110,7 @@ async def test_gemini_extracts_text_with_schema() -> None:
     assert result.data.total_gross == Decimal("1950.00")
     assert result.data.lines[0].net == Decimal("1500.00")
     assert result.confidence == {"seller.nip": 0.99, "total_gross": 1.0}
-    assert result.model == "gemini-2.5-flash-001"
+    assert result.model == "3.5-flash-lite-07-2026"
     sent = json.loads(route.calls.last.request.content)
     assert sent["generationConfig"]["responseMimeType"] == "application/json"
     assert "Faktura VAT nr 1" in sent["contents"][0]["parts"][0]["text"]

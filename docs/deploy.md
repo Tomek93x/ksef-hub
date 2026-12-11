@@ -42,6 +42,16 @@ Sekrety są tylko w lokalnym, ignorowanym przez git pliku `.env.prod` i w Secret
 | `KSEFHUB_KSEF_CERT_PEM`, `KSEFHUB_KSEF_KEY_PEM` | `ksef-hub make-test-cert` (base64 plików PEM); bez nich: symulator |
 | `KSEFHUB_GEMINI_API_KEY` (opcja) | Google AI Studio; wtedy też `KSEFHUB_LLM_PROVIDER=gemini` w `config` |
 
+### Model Gemini
+
+Model jest przypięty: `KSEFHUB_GEMINI_MODEL=gemini-3.5-flash-lite` (domyślnie w `config.py`
+i jawnie w `values-prod.yaml`). Powód: 11.12.2026 zapytania o `gemini-2.5-flash` Google
+obsługiwał już modelem `gemini-3.5-flash-lite` (pole `modelVersion` odpowiedzi, zapisywane
+w fakturze jako `extraction_model`). Model zmieniał się więc bez zmiany w kodzie, a z nim
+jakość odczytu i oceny pewności. Przy jawnej nazwie zmiana modelu to świadoma decyzja:
+nowa wartość w `values-prod.yaml`, test na kilku fakturach, `helm upgrade`. Dostępne modele:
+`curl -H "x-goog-api-key: $KLUCZ" https://generativelanguage.googleapis.com/v1beta/models`.
+
 Certyfikat do środowiska TEST jest samopodpisany (pieczęć `VATPL-<NIP>`): KSeF TEST je
 akceptuje, więc nie trzeba niczego zamawiać. Generowanie bez wypisywania klucza na ekran:
 
